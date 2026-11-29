@@ -17,6 +17,7 @@ import 'package:wwu_maps_app/features/map/presentation/proposed_path_layer.dart'
 import 'package:wwu_maps_app/features/map/presentation/user_location_layers.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_cubit.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_state.dart';
+import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_state.dart';
 import 'package:wwu_maps_app/features/search/presentation/room_search_bar.dart';
@@ -33,6 +34,9 @@ class _MapPageState extends State<MapPage> {
   static const _campusCenter = LatLng(46.0466, -118.3888);
   static const _userZoom = 18.0;
 
+  /// How far the map auto-zooms in on a searched room.
+  static const _roomZoom = 20.0;
+
   final _mapController = MapController();
   bool _mapReady = false;
   bool _hasCenteredOnUser = false;
@@ -48,6 +52,9 @@ class _MapPageState extends State<MapPage> {
 
   /// The loaded floor plan, or the previous plan while another floor loads.
   FloorPlan? _floorPlan;
+
+  /// The room the user last searched for, highlighted on its floor.
+  RoomLocation? _searchedRoom;
 
   @override
   void initState() {
@@ -92,6 +99,25 @@ class _MapPageState extends State<MapPage> {
     _mapController.move(location.point, _userZoom);
   }
 
+  /// Highlights [room], switching to its floor and moving the map to it.
+  void _showRoom(RoomLocation room) {
+    setState(() => _searchedRoom = room);
+    if (room.building == _building && room.level != _level) {
+      _selectFloor(room.level);
+    }
+    if (_mapReady) {
+      _mapController.move(room.center, _roomZoom);
+    }
+  }
+
+  /// The room to highlight on [plan], if the searched room is on it.
+  String? _highlightedRoomOn(FloorPlan plan) => switch (_searchedRoom) {
+    final room?
+        when room.building == plan.building && room.level == plan.level =>
+      room.name,
+    _ => null,
+  };
+
   /// Moves the map to the user's location the first time both the map and a
   /// location fix are available.
   void _centerOnUserOnce(LocationState state) {
@@ -108,12 +134,12 @@ class _MapPageState extends State<MapPage> {
       listener: (context, searchState) {
         final pathPlanning = context.read<PathPlanningCubit>();
         switch (searchState) {
-          case SearchSubmitted(:final query):
+          case SearchSubmitted(:final query, :final room):
+            _showRoom(room);
             pathPlanning.showShortestPath('r_301', 'r_${query.roomNumber}');
-          case SearchRoomNotFound():
+          case SearchRoomNotFound() || SearchIdle():
+            setState(() => _searchedRoom = null);
             pathPlanning.clear();
-          case SearchIdle():
-            break;
         }
       },
       child: BlocConsumer<LocationCubit, LocationState>(
@@ -146,7 +172,10 @@ class _MapPageState extends State<MapPage> {
                       children: [
                         OpenStreetMapLayer(),
                         if (_floorPlan case final plan?) ...[
-                          FloorPlanLayer(plan: plan),
+                          FloorPlanLayer(
+                            plan: plan,
+                            highlightedRoom: _highlightedRoomOn(plan),
+                          ),
                           ProposedPathLayer(
                             building: plan.building,
                             floorLevel: plan.level,
