@@ -4,6 +4,7 @@ import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/search/data/floor_plan_room_repository.dart';
+import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_query.dart';
 
 import '../../map/bundled_floors.dart';
@@ -61,8 +62,11 @@ void main() {
     late _FakeFloorPlanRepository floorPlans;
     late FloorPlanRoomRepository repository;
 
-    Future<bool> exists(String roomNumber) =>
-        repository.roomExists(RoomQuery(roomNumber: roomNumber));
+    Future<RoomLocation?> findRoom(String roomNumber) =>
+        repository.findRoom(RoomQuery(roomNumber: roomNumber));
+
+    Future<bool> exists(String roomNumber) async =>
+        await findRoom(roomNumber) != null;
 
     setUp(() {
       floorPlans = _FakeFloorPlanRepository({
@@ -77,6 +81,25 @@ void main() {
       expect(await exists('101'), isTrue);
       expect(await exists('214'), isTrue);
       expect(await exists('327B'), isTrue);
+    });
+
+    test('says which building and floor a room is on', () async {
+      final room = (await findRoom('214'))!;
+
+      expect(room.name, '214');
+      expect(room.building, 'KRH-CSP');
+      expect(room.level, 2);
+    });
+
+    test('puts the center in the middle of the room outline', () async {
+      final center = (await findRoom('214'))!.center;
+
+      expect(center.latitude, closeTo(46.0462, 1e-9));
+      expect(center.longitude, closeTo(-118.3901667, 1e-7));
+    });
+
+    test('gives the room name as the floor plan spells it', () async {
+      expect((await findRoom('327b'))?.name, '327B');
     });
 
     test('does not find a room that is not on any floor', () async {
@@ -132,6 +155,7 @@ void main() {
       }
       expect(await exists('999'), isFalse);
       expect(await exists('Elev.'), isFalse);
+      expect((await findRoom('214'))?.level, 2);
     });
   });
 }
