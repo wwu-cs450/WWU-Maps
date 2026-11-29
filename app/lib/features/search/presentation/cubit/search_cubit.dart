@@ -16,12 +16,17 @@ class SearchCubit extends Cubit<SearchState> {
     if (query == null) {
       return;
     }
-    final exists = await _repository.roomExists(query);
+    final room = await _repository.findRoom(query);
     if (isClosed) {
       return;
     }
-    emit(exists ? SearchSubmitted(query) : SearchRoomNotFound(query));
+    emit(
+      room == null ? SearchRoomNotFound(query) : SearchSubmitted(query, room),
+    );
   }
+
+  /// Forgets the search, e.g. when the user clears the search bar.
+  void clear() => emit(const SearchIdle());
 
   /// Hides the "room not found" message once the user edits the search.
   void clearNotFound() {
