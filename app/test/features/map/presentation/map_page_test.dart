@@ -1,7 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wwu_maps_app/features/location/domain/models/location_exception.dart';
+import 'package:wwu_maps_app/features/map/presentation/floor_plan_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/map_page.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_query.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dart';
@@ -97,6 +99,10 @@ void main() {
     SearchState searchState(WidgetTester tester) =>
         tester.element(find.byType(MapPage)).read<SearchCubit>().state;
 
+    String? highlightedRoom(WidgetTester tester) => tester
+        .widget<FloorPlanLayer>(find.byType(FloorPlanLayer))
+        .highlightedRoom;
+
     testWidgets('submits the room when Enter is pressed', (tester) async {
       await pumpApp(tester);
 
@@ -106,40 +112,136 @@ void main() {
 
       expect(
         searchState(tester),
-        const SearchSubmitted(RoomQuery(roomNumber: '101')),
+        SearchSubmitted(
+          const RoomQuery(roomNumber: '101'),
+          MockRoomRepository.locationOf('101'),
+        ),
       );
     });
 
-    testWidgets('submits the room when the search button is tapped', (
+    testWidgets('shows a search button while the search bar is empty', (
       tester,
     ) async {
       await pumpApp(tester);
 
-      await tester.enterText(find.byType(SearchBar), '101');
-      await tester.tap(find.byTooltip('Search'));
+      expect(find.byTooltip('Search'), findsOneWidget);
+      expect(find.byTooltip('Clear search'), findsNothing);
+    });
+
+    testWidgets('turns the search button into a clear button once typing', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      await tester.enterText(find.byType(SearchBar), '1');
       await tester.pump();
 
-      expect(
-        searchState(tester),
-        const SearchSubmitted(RoomQuery(roomNumber: '101')),
-      );
+      expect(find.byTooltip('Search'), findsNothing);
+      expect(find.byTooltip('Clear search'), findsOneWidget);
+    });
+
+    testWidgets('clearing empties the search bar and the highlight', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('101'), findsNothing);
+      expect(searchState(tester), const SearchIdle());
+      expect(highlightedRoom(tester), isNull);
+      expect(find.byTooltip('Search'), findsOneWidget);
     });
 
     testWidgets('does not submit blank text', (tester) async {
       await pumpApp(tester);
 
       await tester.enterText(find.byType(SearchBar), '   ');
-      await tester.tap(find.byTooltip('Search'));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pump();
 
       expect(searchState(tester), const SearchIdle());
+    });
+
+    testWidgets('switches to the floor of the searched room', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(floorPlans.requests.last, ('KRH-CSP', 1));
+      expect(
+        find.byKey(const ValueKey('floor-plan-KRH-CSP-1')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('^Floor 1')), findsOneWidget);
+    });
+
+    testWidgets('highlights the searched room on its floor', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(highlightedRoom(tester), '101');
+    });
+
+    testWidgets('moves the map to the searched room', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      final camera = MapCamera.of(tester.element(find.byType(FloorPlanLayer)));
+      expect(camera.center, MockRoomRepository.center);
+      expect(camera.zoom, 20);
+    });
+
+    testWidgets('stops highlighting on other floors', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Change floor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('floor-option-2')));
+      await tester.pumpAndSettle();
+
+      expect(highlightedRoom(tester), isNull);
+    });
+
+    testWidgets('stops highlighting when a room is not found', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(SearchBar), '999');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(highlightedRoom(tester), isNull);
     });
 
     testWidgets('says when the room does not exist', (tester) async {
       await pumpApp(tester);
 
       await tester.enterText(find.byType(SearchBar), '999');
-      await tester.tap(find.byTooltip('Search'));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pump();
 
       expect(find.text("Room KRH 999 doesn't exist"), findsOneWidget);
@@ -151,7 +253,7 @@ void main() {
       await pumpApp(tester);
 
       await tester.enterText(find.byType(SearchBar), '999');
-      await tester.tap(find.byTooltip('Search'));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pump();
       await tester.enterText(find.byType(SearchBar), '99');
       await tester.pump();

@@ -1,5 +1,9 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
+import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/map/presentation/floor_plan_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/helpers/local_centroid_calculator.dart';
 
@@ -128,5 +132,70 @@ void main() {
         }
       });
     }
+  });
+
+  group('FloorPlanLayer highlight', () {
+    const a = LatLng(46.0461, -118.3905);
+    const b = LatLng(46.0461, -118.3900);
+    const c = LatLng(46.0464, -118.3900);
+    const d = LatLng(46.0464, -118.3905);
+    const plan = FloorPlan(
+      building: 'KRH-CSP',
+      level: 3,
+      outline: [a, b, c, d],
+      units: [
+        FloorUnit(type: UnitType.room, outline: [a, b, c], name: '301'),
+        FloorUnit(type: UnitType.room, outline: [a, c, d], name: '302'),
+        FloorUnit(type: UnitType.stairs, outline: [a, b, d], name: 'S1'),
+      ],
+    );
+
+    /// The fill of each named unit, after drawing [plan] with
+    /// [highlightedRoom].
+    Future<Map<String, Color>> fills(
+      WidgetTester tester, {
+      String? highlightedRoom,
+    }) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: FlutterMap(
+            options: const MapOptions(
+              initialCenter: LatLng(46.04625, -118.39025),
+              initialZoom: 19,
+            ),
+            children: [
+              FloorPlanLayer(plan: plan, highlightedRoom: highlightedRoom),
+            ],
+          ),
+        ),
+      );
+      final layer = tester.widget<PolygonLayer>(find.byType(PolygonLayer));
+      return {
+        for (final polygon in layer.polygons) ?polygon.label: polygon.color!,
+      };
+    }
+
+    testWidgets('fills only the highlighted room in the highlight colour', (
+      tester,
+    ) async {
+      final colors = await fills(tester, highlightedRoom: '302');
+
+      expect(colors['302'], FloorPlanLayer.highlightFill);
+      expect(colors['301'], isNot(FloorPlanLayer.highlightFill));
+      expect(colors['S1'], isNot(FloorPlanLayer.highlightFill));
+    });
+
+    testWidgets('highlights nothing when no room is given', (tester) async {
+      final colors = await fills(tester);
+
+      expect(colors.values, isNot(contains(FloorPlanLayer.highlightFill)));
+    });
+
+    testWidgets('does not highlight stairs with the same name', (tester) async {
+      final colors = await fills(tester, highlightedRoom: 'S1');
+
+      expect(colors.values, isNot(contains(FloorPlanLayer.highlightFill)));
+    });
   });
 }
