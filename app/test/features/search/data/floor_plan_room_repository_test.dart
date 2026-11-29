@@ -28,6 +28,10 @@ class _FakeFloorPlanRepository implements FloorPlanRepository {
   bool fail = false;
 
   @override
+  Future<List<int>> levels(String building) async =>
+      unitsByLevel.keys.toList()..sort();
+
+  @override
   Future<FloorPlan> floorPlan(String building, int level) async {
     requests.add((building, level));
     if (fail) {
@@ -44,6 +48,9 @@ class _FakeFloorPlanRepository implements FloorPlanRepository {
 
 /// A [FloorPlanRepository] that reads the GeoJSON floors bundled with the app.
 class _BundledFloorPlanRepository implements FloorPlanRepository {
+  @override
+  Future<List<int>> levels(String building) async => bundledFloors;
+
   @override
   Future<FloorPlan> floorPlan(String building, int level) async =>
       bundledFloor(level);
