@@ -103,4 +103,29 @@ void main() {
       });
     }
   });
+
+  group('levelsIn', () {
+    test('finds the building\'s floors, lowest first', () {
+      expect(
+        AssetFloorPlanRepository.levelsIn([
+          'assets/campus/campus.json',
+          'assets/maps/KRH-CSP/KRH-CSP_Floor3.geojson',
+          'assets/maps/KRH-CSP/KRH-CSP_Floor10.geojson',
+          'assets/maps/KRH-CSP/KRH-CSP_Floor1.geojson',
+          'assets/maps/KRH-CSP/notes.txt',
+          'assets/maps/OTHER/OTHER_Floor2.geojson',
+        ], 'KRH-CSP'),
+        [1, 3, 10],
+      );
+    });
+
+    test('finds no floors for an unknown building', () {
+      expect(
+        AssetFloorPlanRepository.levelsIn([
+          'assets/maps/KRH-CSP/KRH-CSP_Floor1.geojson',
+        ], 'KRH'),
+        isEmpty,
+      );
+    });
+  });
 }

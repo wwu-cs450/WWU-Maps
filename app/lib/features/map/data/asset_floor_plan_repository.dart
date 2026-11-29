@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
@@ -10,6 +11,26 @@ import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 /// `assets/maps/<building>/<building>_Floor<level>.geojson`.
 class AssetFloorPlanRepository implements FloorPlanRepository {
   const AssetFloorPlanRepository();
+
+  @override
+  Future<List<int>> levels(String building) async {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    return levelsIn(manifest.listAssets(), building);
+  }
+
+  /// The floor levels for [building] in [assets], lowest first.
+  @visibleForTesting
+  static List<int> levelsIn(Iterable<String> assets, String building) {
+    final code = RegExp.escape(building);
+    final pattern = RegExp(
+      '^assets/maps/$code/${code}_Floor(\\d+)\\.geojson\$',
+    );
+    return [
+      for (final asset in assets)
+        if (pattern.firstMatch(asset) case final match?)
+          int.parse(match.group(1)!),
+    ]..sort();
+  }
 
   @override
   Future<FloorPlan> floorPlan(String building, int level) async {

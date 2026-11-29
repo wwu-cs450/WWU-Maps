@@ -5,7 +5,15 @@ import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 
 /// A [FloorPlanRepository] that returns a one-room plan for any floor.
 class MockFloorPlanRepository implements FloorPlanRepository {
+  MockFloorPlanRepository({this.floors = const [1, 2, 3]});
+
+  /// The floors every building has.
+  final List<int> floors;
+
   final requests = <(String, int)>[];
+
+  @override
+  Future<List<int>> levels(String building) async => floors;
 
   @override
   Future<FloorPlan> floorPlan(String building, int level) async {

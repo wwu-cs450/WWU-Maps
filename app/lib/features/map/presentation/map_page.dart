@@ -11,6 +11,7 @@ import 'package:wwu_maps_app/features/location/presentation/location_error_dialo
 import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/presentation/floor_plan_layer.dart';
+import 'package:wwu_maps_app/features/map/presentation/floor_selector.dart';
 import 'package:wwu_maps_app/features/map/presentation/open_street_map_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/proposed_path_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/user_location_layers.dart';
@@ -36,23 +37,46 @@ class _MapPageState extends State<MapPage> {
   bool _mapReady = false;
   bool _hasCenteredOnUser = false;
 
-  /// The floor drawn on the map, once loaded. Fixed until there is a floor picker.
+  /// The building being viewed. Fixed until the map knows more buildings.
+  static const _building = 'KRH-CSP';
+
+  /// The floors of [_building], lowest first, once loaded.
+  List<int> _levels = const [];
+
+  /// The floor being viewed.
+  int _level = 3;
+
+  /// The loaded floor plan, or the previous plan while another floor loads.
   FloorPlan? _floorPlan;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadFloorPlan('KRH-CSP', 3));
+    unawaited(_loadLevels());
+    unawaited(_loadFloorPlan(_level));
   }
 
-  Future<void> _loadFloorPlan(String building, int level) async {
+  Future<void> _loadLevels() async {
+    final levels = await context.read<FloorPlanRepository>().levels(_building);
+    if (mounted) {
+      setState(() => _levels = levels);
+    }
+  }
+
+  Future<void> _loadFloorPlan(int level) async {
     final plan = await context.read<FloorPlanRepository>().floorPlan(
-      building,
+      _building,
       level,
     );
-    if (mounted) {
+    // Drop the plan if another floor was picked while it loaded.
+    if (mounted && level == _level) {
       setState(() => _floorPlan = plan);
     }
+  }
+
+  void _selectFloor(int level) {
+    setState(() => _level = level);
+    unawaited(_loadFloorPlan(level));
   }
 
   @override
@@ -134,15 +158,7 @@ class _MapPageState extends State<MapPage> {
                           ...userLocationLayers(location),
                       ],
                     ),
-                    const Align(
-                      alignment: Alignment.topCenter,
-                      child: SafeArea(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: RoomSearchBar(),
-                        ),
-                      ),
-                    ),
+                    _topControls(),
                   ],
                 ),
               ),
@@ -152,6 +168,34 @@ class _MapPageState extends State<MapPage> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _topControls() {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              const RoomSearchBar(),
+              if (_levels.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FloorSelector(
+                    levels: _levels,
+                    selected: _level,
+                    onSelected: _selectFloor,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
