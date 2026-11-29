@@ -12,10 +12,13 @@ import 'package:wwu_maps_app/features/map/presentation/helpers/stair_treads.dart
 /// Draws a [FloorPlan] with corridor and unit fills, stair treads, and walls;
 /// doors are represented by gaps in the walls.
 class FloorPlanLayer extends StatelessWidget {
-  const new({required this.plan, super.key});
+  const new({required this.plan, this.highlightedRoom, super.key});
 
   /// The plan to draw.
   final FloorPlan plan;
+
+  /// The room name (aka room number) to highlight.
+  final String? highlightedRoom;
 
   // Indoor map palette
   static const _corridor = Color(0xFFF3EFE7);
@@ -25,11 +28,22 @@ class FloorPlanLayer extends StatelessWidget {
   static const _tread = Color(0xFF7D6D52);
   static const _exterior = Color(0xFF8C7C62);
   static const _label = Color(0xFF5C4E3A);
+  @visibleForTesting
+  static const highlightFill = Color(0xFFB3CCFF);
+  static const _highlightStroke = Color(0xFF2979FF);
+  static const _highlightLabel = Color(0xFF0D47A1);
 
   // Line widths in screen pixels, so the plan reads the same at every zoom.
   static const _roomStrokeWidth = 1.0;
   static const _treadWidth = 0.75;
   static const _exteriorWidth = 2.5;
+  static const _highlightWidth = 2.5;
+
+  /// Whether [unit] is the room to highlight.
+  bool _isHighlighted(FloorUnit unit) =>
+      highlightedRoom != null &&
+      unit.type == UnitType.room &&
+      unit.name == highlightedRoom;
 
   /// How far (in metres) a door may sit from a wall and still count as being
   /// in it. Doors are traced exactly on the wall lines, so this only absorbs
@@ -46,12 +60,12 @@ class FloorPlanLayer extends StatelessWidget {
           for (final unit in plan.units)
             Polygon(
               points: unit.outline,
-              color: _fillFor(unit.type),
+              color: _isHighlighted(unit) ? highlightFill : _fillFor(unit.type),
               label: unit.name,
               labelPlacementCalculator: const LocalCentroidCalculator(),
               rotateLabel: true,
-              labelStyle: const TextStyle(
-                color: _label,
+              labelStyle: TextStyle(
+                color: _isHighlighted(unit) ? _highlightLabel : _label,
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
@@ -60,15 +74,26 @@ class FloorPlanLayer extends StatelessWidget {
       ),
       PolylineLayer(
         polylines: [
+          // Stair treads
           for (final unit in plan.units)
             if (unit.type == UnitType.stairs)
               for (final line in stairTreads(unit.outline, doors: plan.doors))
                 _segment(line, _tread, _treadWidth),
+
+          // Interior walls
           for (final unit in plan.units)
             for (final wall in wallSegments(unit.outline, plan.doors))
               _segment(wall, _roomStroke, _roomStrokeWidth),
+
+          // Exterior walls
           for (final wall in wallSegments(plan.outline, plan.doors))
             _segment(wall, _exterior, _exteriorWidth),
+
+          // Highlighted room walls
+          for (final unit in plan.units)
+            if (_isHighlighted(unit))
+              for (final wall in wallSegments(unit.outline, plan.doors))
+                _segment(wall, _highlightStroke, _highlightWidth),
         ],
       ),
     ],

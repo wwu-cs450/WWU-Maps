@@ -38,6 +38,11 @@ class _RoomSearchBarState extends State<RoomSearchBar> {
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
+  void _clear() {
+    _controller.clear();
+    context.read<SearchCubit>().clear();
+  }
+
   /// Shown while typing, and kept afterwards so the room reads as "KRH 101".
   bool get _showPrefix => _focusNode.hasFocus || _controller.text.isNotEmpty;
 
@@ -90,12 +95,22 @@ class _RoomSearchBarState extends State<RoomSearchBar> {
       onSubmitted: (_) => _submit(),
       onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       trailing: [
-        IconButton(
-          tooltip: 'Search',
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.search),
-          onPressed: _submit,
-        ),
+        // Once there's text, the search button becomes a clear button;
+        // the keyboard's search key still submits.
+        if (_controller.text.isEmpty)
+          IconButton(
+            tooltip: 'Search',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.search),
+            onPressed: _submit,
+          )
+        else
+          IconButton(
+            tooltip: 'Clear search',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close),
+            onPressed: _clear,
+          ),
       ],
     );
   }
