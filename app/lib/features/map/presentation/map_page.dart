@@ -84,7 +84,12 @@ class _MapPageState extends State<MapPage> {
   /// changes.
   void _routeFrom(LocationState state) {
     if (state case LocationTracking(:final location)) {
-      unawaited(context.read<OutdoorRouteCubit>().routeFrom(location.point));
+      unawaited(
+        context.read<OutdoorRouteCubit>().routeFrom(
+          location.point,
+          buildingOutline: _floorPlan?.outline,
+        ),
+      );
     }
   }
 
@@ -123,6 +128,7 @@ class _MapPageState extends State<MapPage> {
     // Drop the plan if another floor was picked while it loaded.
     if (mounted && level == _level) {
       setState(() => _floorPlan = plan);
+      _routeFrom(context.read<LocationCubit>().state);
     }
   }
 
@@ -230,7 +236,10 @@ class _MapPageState extends State<MapPage> {
                             path: path,
                           ),
                         ],
-                        ...outdoorRouteLayers(outdoorRoute),
+                        ...outdoorRouteLayers(
+                          outdoorRoute,
+                          buildingOutline: _floorPlan?.outline,
+                        ),
                         if (state case LocationTracking(:final location))
                           ...userLocationLayers(location),
                       ],

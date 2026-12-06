@@ -110,4 +110,25 @@ void main() {
       isA<OutdoorRouteFound>().having((s) => s.origin, 'origin', onCampus),
     ],
   );
+
+  blocTest<OutdoorRouteCubit, OutdoorRouteState>(
+    'pushes an in-building origin outside before routing',
+    build: build,
+    act: (cubit) => cubit.routeFrom(
+      const LatLng(46.0460, -118.3900),
+      buildingOutline: const [
+        LatLng(46.0450, -118.3910),
+        LatLng(46.0450, -118.3890),
+        LatLng(46.0470, -118.3890),
+        LatLng(46.0470, -118.3910),
+      ],
+    ),
+    verify: (_) {
+      expect(routes.requests, isNotEmpty);
+      for (final (origin, _) in routes.requests) {
+        expect(origin, isNot(const LatLng(46.0460, -118.3900)));
+      }
+    },
+    expect: () => [isA<OutdoorRouteLoading>(), isA<OutdoorRouteFound>()],
+  );
 }

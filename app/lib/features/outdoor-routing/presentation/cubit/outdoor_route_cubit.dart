@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:wwu_maps_app/features/campus/domain/campus_repository.dart';
 import 'package:wwu_maps_app/features/campus/domain/models/campus_building.dart';
+import 'package:wwu_maps_app/features/outdoor-routing/domain/building_polygon_geometry.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/domain/models/walking_route.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/domain/walking_route_repository.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_state.dart';
@@ -35,16 +36,24 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
   }
 
   /// Routes from [origin] to every entrance and keeps the shortest route.
-  Future<void> routeFrom(LatLng origin) async {
+  ///
+  /// If [buildingOutline] is supplied and [origin] is inside or on it, the
+  /// effective origin is moved to the nearest position outside the building.
+  Future<void> routeFrom(LatLng origin, {List<LatLng>? buildingOutline}) async {
     final generation = ++_generation;
     final entrances = await _loadEntrances();
     if (_isStale(generation)) {
       return;
     }
-    emit(OutdoorRouteLoading(entrances, origin));
+
+    final effectiveOrigin = buildingOutline == null
+        ? origin
+        : BuildingPolygonGeometry.nearestOutsidePoint(origin, buildingOutline);
+
+    emit(OutdoorRouteLoading(entrances, effectiveOrigin));
 
     final results = await Future.wait([
-      for (final entrance in entrances) _tryRoute(origin, entrance),
+      for (final entrance in entrances) _tryRoute(effectiveOrigin, entrance),
     ]);
     if (_isStale(generation)) {
       return;
@@ -63,12 +72,12 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
       emit(
         OutdoorRouteFailure(
           entrances,
-          origin,
+          effectiveOrigin,
           'No walking route to any entrance was found.',
         ),
       );
     } else {
-      emit(OutdoorRouteFound(entrances, origin, best));
+      emit(OutdoorRouteFound(entrances, effectiveOrigin, best));
     }
   }
 
