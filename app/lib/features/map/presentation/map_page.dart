@@ -14,15 +14,20 @@ import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/presentation/floor_plan_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/floor_selector.dart';
+import 'package:wwu_maps_app/features/map/presentation/helpers/local_centroid_calculator.dart';
 import 'package:wwu_maps_app/features/map/presentation/open_street_map_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/outdoor_route_layers.dart';
 import 'package:wwu_maps_app/features/map/presentation/proposed_path_layer.dart';
+import 'package:wwu_maps_app/features/map/presentation/starting_location_dialog.dart';
 import 'package:wwu_maps_app/features/map/presentation/user_location_layers.dart';
+import 'package:wwu_maps_app/features/outdoor-routing/domain/building_polygon_geometry.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_cubit.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/outdoor_route_summary.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_cubit.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_state.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
+import 'package:wwu_maps_app/features/search/domain/models/room_query.dart';
+import 'package:wwu_maps_app/features/search/domain/room_repository.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_state.dart';
 import 'package:wwu_maps_app/features/search/presentation/room_search_bar.dart';
@@ -179,18 +184,81 @@ class _MapPageState extends State<MapPage> {
     _hasCenteredOnUser = true;
   }
 
+  String? _nearestNavigationRoom(UserLocation location) {
+    final plan = _floorPlan;
+    if (plan == null) {
+      return null;
+    }
+
+    final nodes = context.read<PathPlanningCubit>().nodes;
+    String? nearest;
+    var nearestDistance = double.infinity;
+    for (final unit in plan.units) {
+      if (unit.type.name != 'room' || unit.name == null) {
+        continue;
+      }
+      final roomNumber = unit.name!;
+      if (!nodes.containsKey('r_$roomNumber')) {
+        continue;
+      }
+      if (unit.outline.isEmpty) {
+        continue;
+      }
+      final roomPoint = LocalCentroidCalculator.centroid(unit.outline);
+      final latitudeDistance = roomPoint.latitude - location.point.latitude;
+      final longitudeDistance = roomPoint.longitude - location.point.longitude;
+      final distance =
+          latitudeDistance * latitudeDistance +
+          longitudeDistance * longitudeDistance;
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = roomNumber;
+      }
+    }
+    return nearest;
+  }
+
+  Future<void> _startNavigation(RoomQuery query) async {
+    final pathPlanning = context.read<PathPlanningCubit>();
+    pathPlanning.clear();
+
+    var startId = 'r_301';
+    final locationState = context.read<LocationCubit>().state;
+    final plan = _floorPlan;
+    if (plan != null && locationState is LocationTracking) {
+      final location = locationState.location;
+      if (BuildingPolygonGeometry.containsPoint(location.point, plan.outline)) {
+        final choice = await showDialog<StartingLocationChoice>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => StartingLocationDialog(
+            roomRepository: context.read<RoomRepository>(),
+            nearestRoom: _nearestNavigationRoom(location),
+          ),
+        );
+        if (!mounted || choice == null) {
+          return;
+        }
+        if (choice is RoomStartingLocation) {
+          startId = 'r_${choice.roomNumber}';
+        }
+      }
+    }
+
+    pathPlanning.showShortestPath(startId, 'r_${query.roomNumber}');
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<SearchCubit, SearchState>(
       listener: (context, searchState) {
-        final pathPlanning = context.read<PathPlanningCubit>();
         switch (searchState) {
           case SearchSubmitted(:final query, :final room):
             _showRoom(room);
-            pathPlanning.showShortestPath('r_301', 'r_${query.roomNumber}');
+            unawaited(_startNavigation(query));
           case SearchRoomNotFound() || SearchIdle():
             setState(() => _searchedRoom = null);
-            pathPlanning.clear();
+            context.read<PathPlanningCubit>().clear();
         }
       },
       child: BlocConsumer<LocationCubit, LocationState>(
