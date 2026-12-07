@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_query.dart';
 
 sealed class SearchState extends Equatable {
@@ -14,14 +15,17 @@ final class SearchIdle extends SearchState {
   const SearchIdle();
 }
 
-/// The user submitted a destination.
+/// The user submitted a destination that exists.
 final class SearchSubmitted extends SearchState {
-  const SearchSubmitted(this.query);
+  const SearchSubmitted(this.query, this.room);
 
   final RoomQuery query;
 
+  /// Where the searched room is.
+  final RoomLocation room;
+
   @override
-  List<Object?> get props => [query];
+  List<Object?> get props => [query, room];
 }
 
 /// The user searched for a room that doesn't exist.
