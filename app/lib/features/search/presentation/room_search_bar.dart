@@ -63,6 +63,13 @@ class _RoomSearchBarState extends State<RoomSearchBar> {
   Widget _buildSearchBar(BuildContext context) {
     return SearchBar(
       controller: _controller,
+      constraints: const BoxConstraints(
+        minWidth: 360,
+        maxWidth: 800,
+        minHeight: 44,
+        maxHeight: 44,
+      ),
+      elevation: const WidgetStatePropertyAll(3),
       focusNode: _focusNode,
       leading: _showPrefix
           ? Padding(
@@ -85,6 +92,7 @@ class _RoomSearchBarState extends State<RoomSearchBar> {
       trailing: [
         IconButton(
           tooltip: 'Search',
+          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.search),
           onPressed: _submit,
         ),
