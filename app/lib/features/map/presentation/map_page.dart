@@ -194,7 +194,7 @@ class _MapPageState extends State<MapPage> {
     String? nearest;
     var nearestDistance = double.infinity;
     for (final unit in plan.units) {
-      if (unit.type.name != 'room' || unit.name == null) {
+      if (!unit.type.isRoom || unit.name == null) {
         continue;
       }
       final roomNumber = unit.name!;

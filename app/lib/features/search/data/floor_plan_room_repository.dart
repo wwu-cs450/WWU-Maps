@@ -7,7 +7,7 @@ import 'package:wwu_maps_app/features/search/domain/room_repository.dart';
 
 /// Knows where rooms are from the room numbers drawn on the floor plans.
 ///
-/// Only units of type [UnitType.room] with a name count, so stairs,
+/// Only rooms ([UnitType.isRoom]) with a name count, so stairs,
 /// elevators and unlabelled rooms can't be searched for.
 class FloorPlanRoomRepository implements RoomRepository {
   FloorPlanRoomRepository(
@@ -42,7 +42,7 @@ class FloorPlanRoomRepository implements RoomRepository {
       for (final plan in plans) {
         for (final unit in plan.units) {
           final name = unit.name;
-          if (unit.type != UnitType.room || name == null) {
+          if (!unit.type.isRoom || name == null) {
             continue;
           }
           // A name on two floors keeps its lowest floor.

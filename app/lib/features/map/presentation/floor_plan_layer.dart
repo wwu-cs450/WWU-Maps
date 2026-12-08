@@ -42,7 +42,7 @@ class FloorPlanLayer extends StatelessWidget {
   /// Whether [unit] is the room to highlight.
   bool _isHighlighted(FloorUnit unit) =>
       highlightedRoom != null &&
-      unit.type == UnitType.room &&
+      unit.type.isRoom &&
       unit.name == highlightedRoom;
 
   /// How far (in metres) a door may sit from a wall and still count as being
@@ -100,7 +100,7 @@ class FloorPlanLayer extends StatelessWidget {
   );
 
   static Color _fillFor(UnitType type) => switch (type) {
-    UnitType.room => _roomFill,
+    UnitType.room || UnitType.restroom => _roomFill,
     UnitType.stairs || UnitType.elevator => _stairFill,
   };
 

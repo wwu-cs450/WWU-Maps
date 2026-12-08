@@ -30,10 +30,12 @@ Each file holds one floor as a GeoJSON `FeatureCollection`. Files are named `<BU
 
 Every feature has three properties: `feature_type`, `category` and `name`. On a unit, `name` is the label drawn on the map (for example a room number) or `null`; on the `level` it is the floor's name (e.g. `"Floor 3"`), which the app doesn't draw. A unit may also have an `alt_name`, a descriptive name such as `"CS Lab"` or `"Men's restroom"` (stored for later, e.g. search; the app doesn't use it yet).
 
+A `category` can have an IMDF-style subcategory after a dot, such as `restroom.male`. The app reads it as its parent (`restroom`), so the part after the dot is extra detail for later features.
+
 | `feature_type` | Geometry | `category` | What it is |
 | --- | --- | --- | --- |
 | `level` | Polygon | `floor` | The floor's exterior walls. Also has `building` (e.g. `"KRH-CSP"`) and `ordinal` (the floor number). Exactly 1 per floor (file). |
-| `unit` | Polygon | `room`, `stairs`, `elevator` | One enclosed space |
+| `unit` | Polygon | `room`, `restroom` (`restroom.male`, `restroom.female`, …), `stairs`, `elevator` | One enclosed space. A restroom is drawn, searched and routed to like a room, so a numbered restroom like 301 is still found by its number. |
 | `opening` | LineString (2 points) | `door` | A door |
 
 Example door:

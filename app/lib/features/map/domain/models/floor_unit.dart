@@ -2,9 +2,18 @@ import 'package:equatable/equatable.dart';
 import 'package:latlong2/latlong.dart';
 
 /// What kind of [FloorUnit] it is.
-enum UnitType { room, stairs, elevator }
+enum UnitType {
+  room,
+  restroom,
+  stairs,
+  elevator;
 
-/// One enclosed space on a floor: a room, stairwell or elevator.
+  /// Whether a unit of this type is a room people go to (so it is drawn and
+  /// searched as a room). A restroom is a room too.
+  bool get isRoom => this == room || this == restroom;
+}
+
+/// One enclosed space on a floor: a room, restroom, stairwell or elevator.
 class FloorUnit extends Equatable {
   const FloorUnit({required this.type, required this.outline, this.name});
 
