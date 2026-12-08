@@ -12,13 +12,21 @@ import 'package:wwu_maps_app/features/map/presentation/helpers/stair_treads.dart
 /// Draws a [FloorPlan] with corridor and unit fills, stair treads, and walls;
 /// doors are represented by gaps in the walls.
 class FloorPlanLayer extends StatelessWidget {
-  const new({required this.plan, this.highlightedRoom, super.key});
+  const new({
+    required this.plan,
+    this.highlightedRoom,
+    this.highlightRestrooms = false,
+    super.key,
+  });
 
   /// The plan to draw.
   final FloorPlan plan;
 
   /// The room name (aka room number) to highlight.
   final String? highlightedRoom;
+
+  /// Whether to highlight every restroom on the floor.
+  final bool highlightRestrooms;
 
   // Indoor map palette
   static const _corridor = Color(0xFFF3EFE7);
@@ -39,11 +47,13 @@ class FloorPlanLayer extends StatelessWidget {
   static const _exteriorWidth = 2.5;
   static const _highlightWidth = 2.5;
 
-  /// Whether [unit] is the room to highlight.
+  /// Whether [unit] is the searched room, or a restroom while restrooms are
+  /// highlighted.
   bool _isHighlighted(FloorUnit unit) =>
-      highlightedRoom != null &&
-      unit.type.isRoom &&
-      unit.name == highlightedRoom;
+      (highlightRestrooms && unit.type == UnitType.restroom) ||
+      (highlightedRoom != null &&
+          unit.type.isRoom &&
+          unit.name == highlightedRoom);
 
   /// How far (in metres) a door may sit from a wall and still count as being
   /// in it. Doors are traced exactly on the wall lines, so this only absorbs

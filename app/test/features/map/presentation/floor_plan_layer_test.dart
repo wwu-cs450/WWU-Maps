@@ -147,14 +147,16 @@ void main() {
         FloorUnit(type: UnitType.room, outline: [a, b, c], name: '301'),
         FloorUnit(type: UnitType.room, outline: [a, c, d], name: '302'),
         FloorUnit(type: UnitType.stairs, outline: [a, b, d], name: 'S1'),
+        FloorUnit(type: UnitType.restroom, outline: [b, c, d], name: 'WC'),
       ],
     );
 
     /// The fill of each named unit, after drawing [plan] with
-    /// [highlightedRoom].
+    /// [highlightedRoom] and [highlightRestrooms].
     Future<Map<String, Color>> fills(
       WidgetTester tester, {
       String? highlightedRoom,
+      bool highlightRestrooms = false,
     }) async {
       await tester.pumpWidget(
         Directionality(
@@ -165,7 +167,11 @@ void main() {
               initialZoom: 19,
             ),
             children: [
-              FloorPlanLayer(plan: plan, highlightedRoom: highlightedRoom),
+              FloorPlanLayer(
+                plan: plan,
+                highlightedRoom: highlightedRoom,
+                highlightRestrooms: highlightRestrooms,
+              ),
             ],
           ),
         ),
@@ -190,6 +196,28 @@ void main() {
       final colors = await fills(tester);
 
       expect(colors.values, isNot(contains(FloorPlanLayer.highlightFill)));
+    });
+
+    testWidgets('highlights every restroom when asked', (tester) async {
+      final colors = await fills(tester, highlightRestrooms: true);
+
+      expect(colors['WC'], FloorPlanLayer.highlightFill);
+      expect(colors['301'], isNot(FloorPlanLayer.highlightFill));
+      expect(colors['S1'], isNot(FloorPlanLayer.highlightFill));
+    });
+
+    testWidgets('highlights restrooms alongside the searched room', (
+      tester,
+    ) async {
+      final colors = await fills(
+        tester,
+        highlightedRoom: '301',
+        highlightRestrooms: true,
+      );
+
+      expect(colors['301'], FloorPlanLayer.highlightFill);
+      expect(colors['WC'], FloorPlanLayer.highlightFill);
+      expect(colors['302'], isNot(FloorPlanLayer.highlightFill));
     });
 
     testWidgets('does not highlight stairs with the same name', (tester) async {
