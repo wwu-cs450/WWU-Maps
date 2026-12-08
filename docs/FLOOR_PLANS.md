@@ -67,7 +67,7 @@ The code follows the usual layers from [ARCHITECTURE.md](ARCHITECTURE.md):
 | Data | `data/asset_floor_plan_repository.dart` | Loads `assets/maps/<building>/<building>_Floor<level>.geojson` and parses it into a `FloorPlan`. |
 | Presentation | `presentation/floor_plan_layer.dart` | `FloorPlanLayer`, a widget that draws a `FloorPlan` as a flutter_map layer. |
 
-All paths are under `app/lib/features/map/`. For now `MapPage` always loads KRH-CSP floor 3, because there is no floor picker yet.
+All paths are under `app/lib/features/map/`. `MapPage` shows one floor of KRH-CSP at a time: the user picks it with `FloorSelector`, and a room search switches to the room's floor. The building itself is still fixed to KRH-CSP.
 
 `FloorPlanLayer` draws, from bottom to top:
 
