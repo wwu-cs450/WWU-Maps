@@ -1,7 +1,7 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/map/presentation/floor_plan_layer.dart';
@@ -157,14 +157,17 @@ void main() {
       WidgetTester tester, {
       String? highlightedRoom,
       bool highlightRestrooms = false,
+      double zoom = 19,
     }) async {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
           child: FlutterMap(
-            options: const MapOptions(
-              initialCenter: LatLng(46.04625, -118.39025),
-              initialZoom: 19,
+            // A new map per zoom: the map ignores initialZoom once built.
+            key: ValueKey(zoom),
+            options: MapOptions(
+              initialCenter: const LatLng(46.04625, -118.39025),
+              initialZoom: zoom,
             ),
             children: [
               FloorPlanLayer(
@@ -177,8 +180,10 @@ void main() {
         ),
       );
       final layer = tester.widget<PolygonLayer>(find.byType(PolygonLayer));
+      // The first polygon is the floor outline; then one per unit, in order.
       return {
-        for (final polygon in layer.polygons) ?polygon.label: polygon.color!,
+        for (final (i, unit) in plan.units.indexed)
+          unit.name!: layer.polygons[i + 1].color!,
       };
     }
 
@@ -218,6 +223,51 @@ void main() {
       expect(colors['301'], FloorPlanLayer.highlightFill);
       expect(colors['WC'], FloorPlanLayer.highlightFill);
       expect(colors['302'], isNot(FloorPlanLayer.highlightFill));
+    });
+
+    testWidgets('shows an icon instead of a label on restrooms', (
+      tester,
+    ) async {
+      await fills(tester);
+
+      final layer = tester.widget<PolygonLayer>(find.byType(PolygonLayer));
+      expect(layer.polygons.map((polygon) => polygon.label), [
+        null, // floor outline
+        '301',
+        '302',
+        'S1',
+        null, // restroom
+      ]);
+      final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+      expect(markers.markers, hasLength(1));
+      expect(find.byIcon(Icons.wc), findsOneWidget);
+    });
+
+    test('picks the restroom icon from the subcategory', () {
+      IconData icon(String? subcategory) => FloorPlanLayer.restroomIcon(
+        FloorUnit(
+          type: UnitType.restroom,
+          outline: const [a, b, c],
+          subcategory: subcategory,
+        ),
+      );
+
+      expect(icon('male'), Icons.man);
+      expect(icon('male.wheelchair'), Icons.man);
+      expect(icon('female'), Icons.woman);
+      expect(icon('unisex'), Icons.wc);
+      expect(icon(null), Icons.wc);
+    });
+
+    testWidgets('hides restroom icons once the room is too small to hold '
+        'one', (tester) async {
+      // The restroom is a triangle whose largest inner rectangle is about
+      // 17 m on its short side: about 5 px at zoom 15, about 40 px at zoom 18.
+      await fills(tester, zoom: 15);
+      expect(find.byIcon(Icons.wc), findsNothing);
+
+      await fills(tester, zoom: 18);
+      expect(find.byIcon(Icons.wc), findsOneWidget);
     });
 
     testWidgets('does not highlight stairs with the same name', (tester) async {

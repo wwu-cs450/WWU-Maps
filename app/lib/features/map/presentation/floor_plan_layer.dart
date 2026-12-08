@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/map/presentation/helpers/local_centroid_calculator.dart';
@@ -10,7 +10,9 @@ import 'package:wwu_maps_app/features/map/presentation/helpers/local_metres.dart
 import 'package:wwu_maps_app/features/map/presentation/helpers/stair_treads.dart';
 
 /// Draws a [FloorPlan] with corridor and unit fills, stair treads, and walls;
-/// doors are represented by gaps in the walls.
+/// doors are represented by gaps in the walls. Units are labelled with their
+/// name, except restrooms, which get a restroom icon instead
+/// ([restroomIcon]).
 class FloorPlanLayer extends StatelessWidget {
   const new({
     required this.plan,
@@ -71,7 +73,8 @@ class FloorPlanLayer extends StatelessWidget {
             Polygon(
               points: unit.outline,
               color: _isHighlighted(unit) ? highlightFill : _fillFor(unit.type),
-              label: unit.name,
+              // Restrooms show an icon instead (see the marker layer below).
+              label: unit.type == UnitType.restroom ? null : unit.name,
               labelPlacementCalculator: const LocalCentroidCalculator(),
               rotateLabel: true,
               labelStyle: TextStyle(
@@ -106,8 +109,25 @@ class FloorPlanLayer extends StatelessWidget {
                 _segment(wall, _highlightStroke, _highlightWidth),
         ],
       ),
+      _RestroomIcons(
+        restrooms: [
+          for (final unit in plan.units)
+            if (unit.type == UnitType.restroom) unit,
+        ],
+        colorFor: (unit) => _isHighlighted(unit) ? _highlightLabel : _label,
+      ),
     ],
   );
+
+  /// The icon drawn on a restroom: a man or a woman for a men's or women's
+  /// restroom, otherwise the combined icon (unisex, family or unknown).
+  @visibleForTesting
+  static IconData restroomIcon(FloorUnit unit) =>
+      switch (unit.subcategory?.split('.').first) {
+        'male' => Icons.man,
+        'female' => Icons.woman,
+        _ => Icons.wc,
+      };
 
   static Color _fillFor(UnitType type) => switch (type) {
     UnitType.room || UnitType.restroom => _roomFill,
@@ -185,5 +205,58 @@ class FloorPlanLayer extends StatelessWidget {
       }
     }
     return walls;
+  }
+}
+
+/// An icon on each restroom, shown only once the room is big enough on screen
+/// to hold it, as room numbers are.
+class _RestroomIcons extends StatelessWidget {
+  const _RestroomIcons({required this.restrooms, required this.colorFor});
+
+  final List<FloorUnit> restrooms;
+  final Color Function(FloorUnit unit) colorFor;
+
+  /// The icon's size in screen pixels.
+  static const _iconSize = 20.0;
+
+  /// Space (in screen pixels) the icon needs around it, so it never touches
+  /// the walls.
+  static const _margin = 2.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    return MarkerLayer(
+      rotate: true,
+      markers: [for (final unit in restrooms) ?_marker(unit, camera)],
+    );
+  }
+
+  Marker? _marker(FloorUnit unit, MapCamera camera) {
+    final inner = innerRectangle(unit.outline);
+    final center =
+        inner?.center ?? LocalCentroidCalculator.centroid(unit.outline);
+    // Without a rectangle there's no telling whether the icon fits: hide it.
+    final shortSide = inner?.shortSide ?? 0;
+    // Screen pixels per metre around the room at the current zoom.
+    final metreEast = LocalMetres(center).unproject(const math.Point(1, 0));
+    final pixelsPerMetre =
+        (camera.projectAtZoom(metreEast) - camera.projectAtZoom(center))
+            .distance;
+    if (shortSide * pixelsPerMetre < _iconSize + 2 * _margin) {
+      return null;
+    }
+    return Marker(
+      point: center,
+      width: _iconSize,
+      height: _iconSize,
+      child: Icon(
+        FloorPlanLayer.restroomIcon(unit),
+        key: const ValueKey('restroom-icon'),
+        size: _iconSize,
+        color: colorFor(unit),
+        semanticLabel: unit.name == null ? 'Restroom' : 'Restroom ${unit.name}',
+      ),
+    );
   }
 }

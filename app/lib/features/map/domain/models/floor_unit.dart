@@ -15,7 +15,12 @@ enum UnitType {
 
 /// One enclosed space on a floor: a room, restroom, stairwell or elevator.
 class FloorUnit extends Equatable {
-  const FloorUnit({required this.type, required this.outline, this.name});
+  const FloorUnit({
+    required this.type,
+    required this.outline,
+    this.name,
+    this.subcategory,
+  });
 
   final UnitType type;
 
@@ -25,6 +30,10 @@ class FloorUnit extends Equatable {
   /// Label shown on the map, e.g. a room number.
   final String? name;
 
+  /// The IMDF subcategory after the [type], e.g. `male` for a unit whose
+  /// category is `restroom.male`, or `null` if there is none.
+  final String? subcategory;
+
   @override
-  List<Object?> get props => [type, outline, name];
+  List<Object?> get props => [type, outline, name, subcategory];
 }

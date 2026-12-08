@@ -83,6 +83,7 @@ Helpers it uses (the files are in `presentation/helpers/`):
 
 - **`FloorPlanLayer.wallSegments`** splits each wall into pieces and leaves a gap where a door lies on it. A door counts as being on a wall if both of its ends are within 5 cm of the wall.
 - **`stairTreads`** (`stair_treads.dart`) draws steps inside each `stairs` unit. It finds the largest rectangle that fits inside the stairwell with its sides along the walls, and draws a step every 0.3 m. Stairwells at least 2 m wide get two flights side by side; narrower ones get one flight. In a rectangular stairwell, a landing is left at the end nearest the doors; it grows to clear a door in a side wall, up to half the stairwell's length. In an irregular stairwell, the space left over beside the rectangle serves as the landing.
+- **`innerRectangle`** (also in `stair_treads.dart`) places restroom icons at the centre of the largest rectangle inside the room, so an icon in an L-shaped room doesn't land on a wall. An icon is only drawn once that rectangle's shorter side is at least 24 px on screen (the 20 px icon plus a 2 px margin on each side), so icons disappear as you zoom out, like room numbers do.
 - **`LocalCentroidCalculator`** (`local_centroid_calculator.dart`) places room labels. flutter_map's built-in calculator loses precision on small polygons this far from (0, 0), and labels ended up metres to kilometres away from their rooms.
 - **`LocalMetres`** (`local_metres.dart`) converts coordinates to flat metres around a nearby point, so the geometry code can measure distances and angles in metres.
 
