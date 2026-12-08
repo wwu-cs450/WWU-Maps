@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_query.dart';
 import 'package:wwu_maps_app/features/search/domain/room_repository.dart';
 
@@ -90,33 +90,30 @@ class _StartingLocationDialogState extends State<StartingLocationDialog> {
           children: [
             const Text('Where are you starting from?'),
             const SizedBox(height: 16),
-            RadioListTile<int>(
-              value: 0,
+            RadioGroup<int>(
               groupValue: _choice,
-              title: const Text('Outside, but GPS is just buggy'),
               onChanged: (value) => setState(() {
                 _choice = value!;
                 _error = null;
               }),
-            ),
-            if (widget.nearestRoom != null)
-              RadioListTile<int>(
-                value: 1,
-                groupValue: _choice,
-                title: Text('Inside, near room ${widget.nearestRoom}'),
-                onChanged: (value) => setState(() {
-                  _choice = value!;
-                  _error = null;
-                }),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const RadioListTile<int>(
+                    value: 0,
+                    title: Text('Outside, but GPS is just buggy'),
+                  ),
+                  if (widget.nearestRoom != null)
+                    RadioListTile<int>(
+                      value: 1,
+                      title: Text('Inside, near room ${widget.nearestRoom}'),
+                    ),
+                  const RadioListTile<int>(
+                    value: 2,
+                    title: Text('Near some other room'),
+                  ),
+                ],
               ),
-            RadioListTile<int>(
-              value: 2,
-              groupValue: _choice,
-              title: const Text('Near some other room'),
-              onChanged: (value) => setState(() {
-                _choice = value!;
-                _error = null;
-              }),
             ),
             if (_choice == 2) ...[
               const SizedBox(height: 8),
