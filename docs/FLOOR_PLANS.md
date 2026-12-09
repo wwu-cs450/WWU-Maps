@@ -37,6 +37,7 @@ A `category` can have an IMDF-style subcategory after a dot, such as `restroom.m
 | `level` | Polygon | `floor` | The floor's exterior walls. Also has `building` (e.g. `"KRH-CSP"`) and `ordinal` (the floor number). Exactly 1 per floor (file). |
 | `unit` | Polygon | `room`, `restroom` (`restroom.male`, `restroom.female`, …), `stairs`, `elevator` | One enclosed space. A restroom is drawn, searched and routed to like a room, so a numbered restroom like 301 is still found by its number. |
 | `opening` | LineString (2 points) | `door` | A door |
+| `path` | LineString (2 or more points) | `hallway` | An authored hallway centerline used to build routing nodes and connections. |
 
 Example door:
 
@@ -53,7 +54,7 @@ Example door:
 
 Decisions behind the format:
 
-- **Corridors are not features.** Any part of the `level` polygon that no `unit` covers is drawn as corridor, so nobody has to trace hallway shapes.
+- **Corridor fill comes from empty floor space.** Any part of the `level` polygon that no `unit` covers is drawn as corridor. Routing uses separate `path` features with `category: hallway`; their vertices define bends, and doors attach perpendicularly to these lines.
 - **Doors are lines on top of walls, not holes in polygons.** A door is a two-point line lying exactly on a unit's edge or the level's edge. The app cuts the wall where a door lies on it, so rooms stay simple closed polygons.
 - **Stairs are only an outline of the stairwell.** The app works out where to draw the steps (see below).
 - **Only the outer ring of a polygon is read.** Holes are ignored.
@@ -65,7 +66,7 @@ The code follows the usual layers from [ARCHITECTURE.md](ARCHITECTURE.md):
 
 | Layer | File | Job |
 | --- | --- | --- |
-| Domain | `domain/floor_plan_repository.dart`, `domain/models/floor_plan.dart`, `domain/models/floor_unit.dart` | `FloorPlanRepository.floorPlan(building, level)` returns a `FloorPlan`: the outline, units and doors. |
+| Domain | `domain/floor_plan_repository.dart`, `domain/models/floor_plan.dart`, `domain/models/floor_unit.dart` | `FloorPlanRepository.floorPlan(building, level)` returns a `FloorPlan`: the outline, units, doors and hallway centerlines. |
 | Data | `data/asset_floor_plan_repository.dart` | Loads `assets/maps/<building>/<building>_Floor<level>.geojson` and parses it into a `FloorPlan`. |
 | Presentation | `presentation/floor_plan_layer.dart` | `FloorPlanLayer`, a widget that draws a `FloorPlan` as a flutter_map layer. |
 

@@ -17,17 +17,32 @@ import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor
 import 'package:wwu_maps_app/features/path-planning/data/predefined_path_planning_repository.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/path_planning_repository.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_cubit.dart';
+import 'package:wwu_maps_app/features/path-planning/presentation/demo_route.dart';
 import 'package:wwu_maps_app/features/search/data/floor_plan_room_repository.dart';
 import 'package:wwu_maps_app/features/search/domain/room_repository.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   const floorPlanRepository = AssetFloorPlanRepository();
+  final pathPlanningRepository =
+      await PredefinedPathPlanningRepository.loadBuilding();
+  final initialRoute = chooseDemoRoute(
+    pathPlanningRepository.nodes,
+    roomIds: {
+      for (final floor in pathPlanningRepository.preparedFloorPlans)
+        for (final entry in floor.spaces.entries)
+          if (entry.value.unit.type.isRoom && entry.value.unit.name != null)
+            entry.key,
+    },
+  );
   runApp(
     MainApp(
       locationRepository: const GeolocatorLocationRepository(),
       roomRepository: FloorPlanRoomRepository(floorPlanRepository),
       floorPlanRepository: floorPlanRepository,
+      pathPlanningRepository: pathPlanningRepository,
+      initialRoute: initialRoute,
       campusRepository: AssetCampusRepository(),
       walkingRouteRepository: OsrmWalkingRouteRepository(client: http.Client()),
     ),
@@ -39,23 +54,24 @@ class MainApp extends StatelessWidget {
     required this.locationRepository,
     required this.roomRepository,
     required this.floorPlanRepository,
+    required this.pathPlanningRepository,
+    this.initialRoute,
     this.campusRepository,
     this.walkingRouteRepository,
-    this.pathPlanningRepository,
     super.key,
   });
 
   final LocationRepository locationRepository;
   final RoomRepository roomRepository;
   final FloorPlanRepository floorPlanRepository;
+  final PathPlanningRepository pathPlanningRepository;
+  final DemoRoute? initialRoute;
   final CampusRepository? campusRepository;
   final WalkingRouteRepository? walkingRouteRepository;
-  final PathPlanningRepository? pathPlanningRepository;
 
   @override
   Widget build(BuildContext context) {
-    final pathPlanningRepository =
-        this.pathPlanningRepository ?? PredefinedPathPlanningRepository();
+    final route = initialRoute ?? chooseDemoRoute(pathPlanningRepository.nodes);
     final campusRepository = this.campusRepository ?? AssetCampusRepository();
     final walkingRouteRepository =
         this.walkingRouteRepository ??
@@ -94,9 +110,16 @@ class MainApp extends StatelessWidget {
                     SearchCubit(context.read<RoomRepository>()),
               ),
               BlocProvider(
-                create: (context) =>
-                    PathPlanningCubit(context.read<PathPlanningRepository>())
-                      ..showShortestPath('r_301', 'r_302'),
+                create: (context) {
+                  final cubit = PathPlanningCubit(
+                    context.read<PathPlanningRepository>(),
+                    startNodeId: route?.startId,
+                  );
+                  if (route != null) {
+                    cubit.showShortestPath(route.startId, route.endId);
+                  }
+                  return cubit;
+                },
               ),
               BlocProvider(
                 create: (context) {

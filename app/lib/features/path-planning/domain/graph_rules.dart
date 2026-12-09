@@ -9,6 +9,16 @@ class GraphRules {
       return false;
     }
 
+    final fromOpening =
+        from.type == NodeType.door || from.type == NodeType.entranceExit;
+    final toOpening =
+        to.type == NodeType.door || to.type == NodeType.entranceExit;
+    if (fromOpening || toOpening) {
+      return fromOpening != toOpening &&
+          from.buildingName == to.buildingName &&
+          from.floorLevel == to.floorLevel;
+    }
+
     if (from.type == NodeType.stairway && to.type == NodeType.stairway) {
       return true;
     }

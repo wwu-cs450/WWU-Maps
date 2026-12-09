@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -32,6 +33,9 @@ import 'package:wwu_maps_app/features/search/domain/room_repository.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_state.dart';
 import 'package:wwu_maps_app/features/search/presentation/room_search_bar.dart';
+
+/// Isolate base-map loading/rendering without changing normal app behavior.
+const _osmOnly = kDebugMode && bool.fromEnvironment('MAP_OSM_ONLY');
 
 class MapPage extends StatefulWidget {
   const MapPage({
@@ -83,6 +87,7 @@ class _MapPageState extends State<MapPage> {
   @override
   void initState() {
     super.initState();
+    _level = context.read<PathPlanningCubit>().startNode?.floorLevel ?? _level;
     unawaited(_loadLevels());
     unawaited(_loadFloorPlan(_level));
     // In case a location arrived before this page subscribed to updates.
@@ -192,13 +197,8 @@ class _MapPageState extends State<MapPage> {
     _hasCenteredOnUser = true;
   }
 
-  String? _nearestNavigationRoom(UserLocation location) {
-    final plan = _floorPlan;
-    if (plan == null) {
-      return null;
-    }
-
-    final nodes = context.read<PathPlanningCubit>().nodes;
+  String? _nearestNavigationRoom(UserLocation location, FloorPlan plan) {
+    final pathPlanning = context.read<PathPlanningCubit>();
     String? nearest;
     var nearestDistance = double.infinity;
     for (final unit in plan.units) {
@@ -206,7 +206,12 @@ class _MapPageState extends State<MapPage> {
         continue;
       }
       final roomNumber = unit.name!;
-      if (!nodes.containsKey('r_$roomNumber')) {
+      if (pathPlanning.nodeIdForRoom(
+            building: plan.building,
+            floorLevel: plan.level,
+            roomName: roomNumber,
+          ) ==
+          null) {
         continue;
       }
       if (unit.outline.isEmpty) {
@@ -226,13 +231,15 @@ class _MapPageState extends State<MapPage> {
     return nearest;
   }
 
-  Future<void> _startNavigation(RoomQuery query) async {
+  Future<void> _startNavigation(RoomLocation room) async {
     final pathPlanning = context.read<PathPlanningCubit>();
     pathPlanning.clear();
 
-    var startId = 'r_301';
+    var startId = pathPlanning.startNodeId;
     final locationState = context.read<LocationCubit>().state;
+    // Keep the starting floor while highlighting switches to the destination.
     final plan = _floorPlan;
+    _showRoom(room);
     if (plan != null && locationState is LocationTracking) {
       final location = locationState.location;
       if (BuildingPolygonGeometry.containsPoint(location.point, plan.outline)) {
@@ -241,19 +248,43 @@ class _MapPageState extends State<MapPage> {
           barrierDismissible: false,
           builder: (_) => StartingLocationDialog(
             roomRepository: context.read<RoomRepository>(),
-            nearestRoom: _nearestNavigationRoom(location),
+            nearestRoom: _nearestNavigationRoom(location, plan),
           ),
         );
         if (!mounted || choice == null) {
           return;
         }
         if (choice is RoomStartingLocation) {
-          startId = 'r_${choice.roomNumber}';
+          final startRoom = await context.read<RoomRepository>().findRoom(
+            RoomQuery(roomNumber: choice.roomNumber),
+          );
+          if (!mounted) {
+            return;
+          }
+          startId = startRoom == null
+              ? null
+              : pathPlanning.nodeIdForRoom(
+                  building: startRoom.building,
+                  floorLevel: startRoom.level,
+                  roomName: startRoom.name,
+                );
         }
       }
     }
 
-    pathPlanning.showShortestPath(startId, 'r_${query.roomNumber}');
+    final endId = pathPlanning.nodeIdForRoom(
+      building: room.building,
+      floorLevel: room.level,
+      roomName: room.name,
+    );
+    pathPlanning.showShortestPath(startId ?? '', endId ?? '');
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (pathPlanning.state is PathPlanningNotFound) {
+      const message =
+          'No route is available from this starting point to this room.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -261,17 +292,18 @@ class _MapPageState extends State<MapPage> {
     return BlocListener<SearchCubit, SearchState>(
       listener: (context, searchState) {
         switch (searchState) {
-          case SearchSubmitted(:final query, :final room):
-            _showRoom(room);
-            unawaited(_startNavigation(query));
+          case SearchSubmitted(:final room):
+            unawaited(_startNavigation(room));
           case SearchRoomNotFound() || SearchIdle():
             setState(() => _searchedRoom = null);
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
             context.read<PathPlanningCubit>().clear();
         }
       },
       child: BlocConsumer<LocationCubit, LocationState>(
         listener: (context, state) => _onLocationChanged(state),
         builder: (context, state) {
+          final plan = _floorPlan;
           final pathState = context.watch<PathPlanningCubit>().state;
           final path = switch (pathState) {
             PathPlanningResult(:final result) => result,
@@ -288,8 +320,13 @@ class _MapPageState extends State<MapPage> {
                     FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
-                        initialCenter: _campusCenter,
-                        initialZoom: 16,
+                        initialCenter:
+                            context
+                                .read<PathPlanningCubit>()
+                                .startNode
+                                ?.location ??
+                            _campusCenter,
+                        initialZoom: 18,
                         onTap: _onMapTap,
                         onMapReady: () {
                           _mapReady = true;
@@ -300,7 +337,7 @@ class _MapPageState extends State<MapPage> {
                       ),
                       children: [
                         OpenStreetMapLayer(),
-                        if (_floorPlan case final plan?) ...[
+                        if (!_osmOnly && plan != null) ...[
                           FloorPlanLayer(
                             plan: plan,
                             highlightedRoom: _highlightedRoomOn(plan),
@@ -313,33 +350,35 @@ class _MapPageState extends State<MapPage> {
                             path: path,
                           ),
                         ],
-                        ...outdoorRouteLayers(
-                          outdoorRoute,
-                          buildingOutline: _floorPlan?.outline,
-                        ),
-                        if (state case LocationTracking(:final location))
-                          ...userLocationLayers(location),
+                        if (!_osmOnly)
+                          ...outdoorRouteLayers(
+                            outdoorRoute,
+                            buildingOutline: _floorPlan?.outline,
+                          ),
+                        if (!_osmOnly && state is LocationTracking)
+                          ...userLocationLayers(state.location),
                       ],
                     ),
-                    _topControls(),
-                    const Align(
-                      alignment: Alignment.bottomCenter,
-                      child: SafeArea(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(16, 16, 88, 16),
-                          child: OutdoorRouteSummary(),
+                    if (!_osmOnly) _topControls(),
+                    if (!_osmOnly)
+                      const Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SafeArea(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(16, 16, 88, 16),
+                            child: OutdoorRouteSummary(),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
               // Above the Scaffold so the scrim also covers the app bar.
-              if (state case LocationUnavailable(:final failure))
-                LocationErrorDialog(failure: failure),
+              if (!_osmOnly && state is LocationUnavailable)
+                LocationErrorDialog(failure: state.failure),
               // Above the error dialog so a location can still be faked when
               // GPS is unavailable (e.g. on an emulator or desktop).
-              if (widget.showDebugControls) ...[
+              if (!_osmOnly && widget.showDebugControls) ...[
                 if (_pickingLocation)
                   Align(
                     alignment: Alignment.topCenter,

@@ -122,5 +122,10 @@
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38988715,46.04624486],[-118.38989618,46.04623843]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38987595,46.04625286],[-118.38988497,46.04624642]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38991562,46.0463343],[-118.3899066,46.04634074]]}},
-{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38982203,46.04641404],[-118.38981275,46.04640778]]}}
+{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38982203,46.04641404],[-118.38981275,46.04640778]]}},
+{"type":"Feature","properties":{"feature_type":"unit","category":"room","name":null},"geometry":{"type":"Polygon","coordinates":[[[-118.3899929,46.046042],[-118.3899926,46.0460193],[-118.3899507,46.0460196],[-118.3899713,46.046041],[-118.3899713,46.0460422],[-118.3899929,46.046042]]]}},
+{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3898973,46.0463637],[-118.3900141,46.0462775],[-118.390048,46.0462552]]}},
+{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3900144,46.0462774],[-118.3900118,46.0460756],[-118.3909236,46.0460679]]}},
+{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3900118,46.0460756],[-118.3900118,46.0460345]]}},
+{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3908872,46.0460682],[-118.3908848,46.0460022]]}}
 ]}

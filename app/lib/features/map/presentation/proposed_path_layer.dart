@@ -75,32 +75,19 @@ class ProposedPathLayer extends StatelessWidget {
         markers.add(
           Marker(
             point: node.location,
-            width: 118,
-            height: 38,
-            child: Semantics(
-              label: 'Path node ${node.id}',
-              child: Container(
-                key: ValueKey('path-node-${node.id}'),
-                alignment: Alignment.topCenter,
+            width: 16,
+            height: 16,
+            child: Tooltip(
+              message: '${node.type.name}: ${node.id}',
+              child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
+                  key: ValueKey('path-node-${node.id}'),
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.deepOrange, width: 1.5),
-                  ),
-                  child: Text(
-                    node.id,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.deepOrange,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    color: Colors.deepOrange,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white),
                   ),
                 ),
               ),

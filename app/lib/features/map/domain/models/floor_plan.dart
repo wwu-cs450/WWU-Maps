@@ -13,6 +13,7 @@ class FloorPlan extends Equatable {
     required this.outline,
     this.units = const [],
     this.doors = const [],
+    this.hallwayPaths = const [],
   });
 
   /// Building code, e.g. `KRH-CSP`.
@@ -30,6 +31,16 @@ class FloorPlan extends Equatable {
   /// Door openings in the unit walls.
   final List<FloorSegment> doors;
 
+  /// Explicit hallway centerlines. Vertices define bends and branch junctions.
+  final List<List<LatLng>> hallwayPaths;
+
   @override
-  List<Object?> get props => [building, level, outline, units, doors];
+  List<Object?> get props => [
+    building,
+    level,
+    outline,
+    units,
+    doors,
+    hallwayPaths,
+  ];
 }

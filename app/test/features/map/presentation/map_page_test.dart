@@ -10,9 +10,12 @@ import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dar
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_state.dart';
 import 'package:wwu_maps_app/main.dart';
 
+import '../../../mocks/mock_campus_repository.dart';
 import '../../../mocks/mock_floor_plan_repository.dart';
 import '../../../mocks/mock_location_repository.dart';
+import '../../../mocks/mock_path_planning_repository.dart';
 import '../../../mocks/mock_room_repository.dart';
+import '../../../mocks/mock_walking_route_repository.dart';
 
 void main() {
   late MockLocationRepository repository;
@@ -29,6 +32,9 @@ void main() {
         locationRepository: repository,
         roomRepository: MockRoomRepository({'101'}),
         floorPlanRepository: floorPlans,
+        pathPlanningRepository: MockPathPlanningRepository(),
+        campusRepository: MockCampusRepository([]),
+        walkingRouteRepository: MockWalkingRouteRepository(),
       ),
     );
     await tester.pump();

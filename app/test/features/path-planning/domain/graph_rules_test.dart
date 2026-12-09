@@ -6,6 +6,30 @@ import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart
 
 void main() {
   group('GraphRules', () {
+    test('door connections stay on the same floor and building', () {
+      final door = GraphNode(
+        id: 'door',
+        type: NodeType.door,
+        location: const LatLng(46, -118),
+        buildingName: 'TEST',
+        floorLevel: 1,
+      );
+      final room = door.copyWith(id: 'room', type: NodeType.room);
+      expect(GraphRules.canConnect(door, room), isTrue);
+      expect(GraphRules.canConnect(room, door), isTrue);
+      expect(
+        GraphRules.canConnect(door, room.copyWith(floorLevel: 2)),
+        isFalse,
+      );
+      expect(
+        GraphRules.canConnect(door, room.copyWith(buildingName: 'OTHER')),
+        isFalse,
+      );
+      expect(
+        GraphRules.canConnect(door, door.copyWith(id: 'other_door')),
+        isFalse,
+      );
+    });
     test('rejects direct room-to-room connections', () {
       final graph = <String, GraphNode>{
         'room_a': GraphNode(
