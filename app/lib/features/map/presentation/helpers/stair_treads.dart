@@ -168,6 +168,37 @@ List<FloorSegment> stairTreads(
   ];
 }
 
+/// The largest wall-aligned rectangle inside [outline] (a closed ring; the
+/// first point is not repeated): its centre, and its shorter side in metres.
+/// `null` if none is found.
+///
+/// Its centre is a good spot for an icon: unlike the centroid, it stays clear
+/// of the walls in an L-shaped room. Its shorter side says whether the icon
+/// fits at the current zoom.
+({LatLng center, double shortSide})? innerRectangle(List<LatLng> outline) {
+  if (outline.length < 3) {
+    return null;
+  }
+  final frame = LocalMetres(outline.first);
+  final points = [for (final p in outline) frame.project(p)];
+  final along = _wallDirection(points);
+  if (along == null) {
+    return null;
+  }
+  final across = math.Point(-along.y, along.x);
+  final inner = _largestInnerRectangle(points, along, across);
+  if (inner == null) {
+    return null;
+  }
+  final (start, end, left, right) = inner;
+  return (
+    center: frame.unproject(
+      along * ((start + end) / 2) + across * ((left + right) / 2),
+    ),
+    shortSide: math.min(end - start, right - left),
+  );
+}
+
 /// The signed area of [polygon] (shoelace formula).
 double _area(List<math.Point<double>> polygon) {
   var twice = 0.0;

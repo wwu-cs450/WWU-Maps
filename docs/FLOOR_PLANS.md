@@ -30,10 +30,12 @@ Each file holds one floor as a GeoJSON `FeatureCollection`. Files are named `<BU
 
 Every feature has three properties: `feature_type`, `category` and `name`. On a unit, `name` is the label drawn on the map (for example a room number) or `null`; on the `level` it is the floor's name (e.g. `"Floor 3"`), which the app doesn't draw. A unit may also have an `alt_name`, a descriptive name such as `"CS Lab"` or `"Men's restroom"` (stored for later, e.g. search; the app doesn't use it yet).
 
+A `category` can have an IMDF-style subcategory after a dot, such as `restroom.male`. The app reads it as its parent (`restroom`), so the part after the dot is extra detail for later features.
+
 | `feature_type` | Geometry | `category` | What it is |
 | --- | --- | --- | --- |
 | `level` | Polygon | `floor` | The floor's exterior walls. Also has `building` (e.g. `"KRH-CSP"`) and `ordinal` (the floor number). Exactly 1 per floor (file). |
-| `unit` | Polygon | `room`, `stairs`, `elevator` | One enclosed space |
+| `unit` | Polygon | `room`, `restroom` (`restroom.male`, `restroom.female`, …), `stairs`, `elevator` | One enclosed space. A restroom is drawn, searched and routed to like a room, so a numbered restroom like 301 is still found by its number. |
 | `opening` | LineString (2 points) | `door` | A door |
 
 Example door:
@@ -81,6 +83,7 @@ Helpers it uses (the files are in `presentation/helpers/`):
 
 - **`FloorPlanLayer.wallSegments`** splits each wall into pieces and leaves a gap where a door lies on it. A door counts as being on a wall if both of its ends are within 5 cm of the wall.
 - **`stairTreads`** (`stair_treads.dart`) draws steps inside each `stairs` unit. It finds the largest rectangle that fits inside the stairwell with its sides along the walls, and draws a step every 0.3 m. Stairwells at least 2 m wide get two flights side by side; narrower ones get one flight. In a rectangular stairwell, a landing is left at the end nearest the doors; it grows to clear a door in a side wall, up to half the stairwell's length. In an irregular stairwell, the space left over beside the rectangle serves as the landing.
+- **`innerRectangle`** (also in `stair_treads.dart`) places restroom icons at the centre of the largest rectangle inside the room, so an icon in an L-shaped room doesn't land on a wall. An icon is only drawn once that rectangle's shorter side is at least 24 px on screen (the 20 px icon plus a 2 px margin on each side), so icons disappear as you zoom out, like room numbers do.
 - **`LocalCentroidCalculator`** (`local_centroid_calculator.dart`) places room labels. flutter_map's built-in calculator loses precision on small polygons this far from (0, 0), and labels ended up metres to kilometres away from their rooms.
 - **`LocalMetres`** (`local_metres.dart`) converts coordinates to flat metres around a nearby point, so the geometry code can measure distances and angles in metres.
 

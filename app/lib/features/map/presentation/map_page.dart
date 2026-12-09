@@ -18,6 +18,7 @@ import 'package:wwu_maps_app/features/map/presentation/helpers/local_centroid_ca
 import 'package:wwu_maps_app/features/map/presentation/open_street_map_layer.dart';
 import 'package:wwu_maps_app/features/map/presentation/outdoor_route_layers.dart';
 import 'package:wwu_maps_app/features/map/presentation/proposed_path_layer.dart';
+import 'package:wwu_maps_app/features/map/presentation/restrooms_chip.dart';
 import 'package:wwu_maps_app/features/map/presentation/starting_location_dialog.dart';
 import 'package:wwu_maps_app/features/map/presentation/user_location_layers.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/domain/building_polygon_geometry.dart';
@@ -75,6 +76,9 @@ class _MapPageState extends State<MapPage> {
 
   /// The room the user last searched for, highlighted on its floor.
   RoomLocation? _searchedRoom;
+
+  /// Whether the restrooms on the floor being viewed are highlighted.
+  bool _showRestrooms = false;
 
   @override
   void initState() {
@@ -156,8 +160,12 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// Highlights [room], switching to its floor and moving the map to it.
+  /// Turns the restroom highlight off, so only the searched room stands out.
   void _showRoom(RoomLocation room) {
-    setState(() => _searchedRoom = room);
+    setState(() {
+      _searchedRoom = room;
+      _showRestrooms = false;
+    });
     if (room.building == _building && room.level != _level) {
       _selectFloor(room.level);
     }
@@ -194,7 +202,7 @@ class _MapPageState extends State<MapPage> {
     String? nearest;
     var nearestDistance = double.infinity;
     for (final unit in plan.units) {
-      if (unit.type.name != 'room' || unit.name == null) {
+      if (!unit.type.isRoom || unit.name == null) {
         continue;
       }
       final roomNumber = unit.name!;
@@ -296,6 +304,7 @@ class _MapPageState extends State<MapPage> {
                           FloorPlanLayer(
                             plan: plan,
                             highlightedRoom: _highlightedRoomOn(plan),
+                            highlightRestrooms: _showRestrooms,
                           ),
                           ProposedPathLayer(
                             building: plan.building,
@@ -376,15 +385,23 @@ class _MapPageState extends State<MapPage> {
             spacing: 12,
             children: [
               const RoomSearchBar(),
-              if (_levels.isNotEmpty)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FloorSelector(
-                    levels: _levels,
-                    selected: _level,
-                    onSelected: _selectFloor,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RestroomsChip(
+                    selected: _showRestrooms,
+                    onChanged: (value) =>
+                        setState(() => _showRestrooms = value),
                   ),
-                ),
+                  const Spacer(),
+                  if (_levels.isNotEmpty)
+                    FloorSelector(
+                      levels: _levels,
+                      selected: _level,
+                      onSelected: _selectFloor,
+                    ),
+                ],
+              ),
             ],
           ),
         ),
