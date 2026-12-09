@@ -1,1 +1,1 @@
-enum NodeType { entranceExit, hallway, room, stairway }
+enum NodeType { entranceExit, hallway, room, stairway, door }

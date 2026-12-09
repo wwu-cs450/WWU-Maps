@@ -59,6 +59,7 @@ class _MapPageState extends State<MapPage> {
   @override
   void initState() {
     super.initState();
+    _level = context.read<PathPlanningCubit>().startNode?.floorLevel ?? _level;
     unawaited(_loadLevels());
     unawaited(_loadFloorPlan(_level));
   }
@@ -134,11 +135,23 @@ class _MapPageState extends State<MapPage> {
       listener: (context, searchState) {
         final pathPlanning = context.read<PathPlanningCubit>();
         switch (searchState) {
-          case SearchSubmitted(:final query, :final room):
+          case SearchSubmitted(:final room):
             _showRoom(room);
-            pathPlanning.showShortestPath('r_301', 'r_${query.roomNumber}');
+            pathPlanning.showRouteToRoom(
+              building: room.building,
+              floorLevel: room.level,
+              roomName: room.name,
+            );
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            if (pathPlanning.state is PathPlanningNotFound) {
+              const message =
+                  'No route is available from the demo starting point to this room.';
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(message)));
+            }
           case SearchRoomNotFound() || SearchIdle():
             setState(() => _searchedRoom = null);
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
             pathPlanning.clear();
         }
       },
@@ -160,8 +173,13 @@ class _MapPageState extends State<MapPage> {
                     FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
-                        initialCenter: _campusCenter,
-                        initialZoom: 16,
+                        initialCenter:
+                            context
+                                .read<PathPlanningCubit>()
+                                .startNode
+                                ?.location ??
+                            _campusCenter,
+                        initialZoom: 18,
                         onMapReady: () {
                           _mapReady = true;
                           _centerOnUserOnce(

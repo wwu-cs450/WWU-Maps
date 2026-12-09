@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wwu_maps_app/features/path-planning/data/predefined_path_planning_repository.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/path_finder.dart';
+
+import '../../../mocks/mock_path_planning_repository.dart';
 
 void main() {
   group('PathFinder', () {
     late PathFinder pathFinder;
 
     setUp(() {
-      pathFinder = PathFinder(PredefinedPathPlanningRepository().nodes);
+      pathFinder = PathFinder(MockPathPlanningRepository().nodes);
     });
 
     test('finds the optimal room-to-room path via the hallway', () {

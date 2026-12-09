@@ -12,6 +12,7 @@ import 'package:wwu_maps_app/main.dart';
 
 import '../../../mocks/mock_floor_plan_repository.dart';
 import '../../../mocks/mock_location_repository.dart';
+import '../../../mocks/mock_path_planning_repository.dart';
 import '../../../mocks/mock_room_repository.dart';
 
 void main() {
@@ -29,6 +30,7 @@ void main() {
         locationRepository: repository,
         roomRepository: MockRoomRepository({'101'}),
         floorPlanRepository: floorPlans,
+        pathPlanningRepository: MockPathPlanningRepository(),
       ),
     );
     await tester.pump();
