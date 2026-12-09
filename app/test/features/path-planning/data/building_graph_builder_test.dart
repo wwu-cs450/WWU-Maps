@@ -59,6 +59,33 @@ void main() {
     expect(repository.unmatchedVerticalNodeIds, contains('TEST:1:unit:0'));
   });
 
+  test(
+    'stacked restrooms are searchable rooms and never vertical landings',
+    () {
+      final repository = PredefinedPathPlanningRepository.fromFloorPlans([
+        for (final level in [1, 2])
+          _floor(level, [
+            FloorUnit(
+              type: UnitType.restroom,
+              name: 'WC',
+              outline: _unit(UnitType.restroom, 2).outline,
+            ),
+          ]),
+      ]);
+      for (final level in [1, 2]) {
+        final id = repository.nodeIdForRoom(
+          building: 'TEST',
+          floorLevel: level,
+          roomName: 'WC',
+        );
+        expect(id, 'TEST:$level:unit:0');
+        expect(repository.nodes[id]!.type, NodeType.room);
+        expect(repository.nodes[id]!.neighbors, isEmpty);
+      }
+      expect(repository.unmatchedVerticalNodeIds, isEmpty);
+    },
+  );
+
   test('bundled building connects matching landings and reaches rooms on all floors', () {
     final repository = PredefinedPathPlanningRepository.fromFloorPlans([
       for (final level in [1, 2, 3])
@@ -70,8 +97,8 @@ void main() {
     for (final pair in [
       ('KRH-CSP:1:unit:2', 'KRH-CSP:2:unit:1'),
       ('KRH-CSP:2:unit:1', 'KRH-CSP:3:unit:4'),
-      ('KRH-CSP:1:unit:37', 'KRH-CSP:2:unit:35'),
-      ('KRH-CSP:2:unit:35', 'KRH-CSP:3:unit:40'),
+      ('KRH-CSP:1:unit:37', 'KRH-CSP:2:unit:34'),
+      ('KRH-CSP:2:unit:34', 'KRH-CSP:3:unit:40'),
     ]) {
       expect(repository.nodes[pair.$1]!.neighbors, contains(pair.$2));
       expect(repository.nodes[pair.$2]!.neighbors, contains(pair.$1));

@@ -65,7 +65,10 @@ class AssetFloorPlanRepository implements FloorPlanRepository {
         case 'level':
           level = feature;
         case 'unit':
-          final unitCategory = UnitType.values.asNameMap()[category];
+          // IMDF subcategories such as `restroom.male` share their parent's
+          // type; the rest is kept as the unit's subcategory.
+          final [type, ...subcategory] = (category ?? '').split('.');
+          final unitCategory = UnitType.values.asNameMap()[type];
           if (unitCategory == null) {
             continue;
           }
@@ -74,6 +77,7 @@ class AssetFloorPlanRepository implements FloorPlanRepository {
               type: unitCategory,
               outline: _ring(geometry),
               name: properties['name'] as String?,
+              subcategory: subcategory.isEmpty ? null : subcategory.join('.'),
             ),
           );
         case 'opening' when category == 'door':

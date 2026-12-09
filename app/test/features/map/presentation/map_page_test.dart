@@ -297,6 +297,70 @@ void main() {
     expect(find.byKey(const ValueKey('floor-plan-KRH-CSP-3')), findsOneWidget);
   });
 
+  group('restrooms chip', () {
+    bool highlightRestrooms(WidgetTester tester) => tester
+        .widget<FloorPlanLayer>(find.byType(FloorPlanLayer))
+        .highlightRestrooms;
+
+    testWidgets('sits below the search bar on the left', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      final searchBar = tester.getRect(find.byType(SearchBar));
+      final chip = tester.getRect(find.text('Restrooms'));
+      expect(chip.top, greaterThan(searchBar.bottom));
+      expect(chip.left, lessThan(searchBar.center.dx));
+    });
+
+    testWidgets('toggles the restroom highlight', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+      expect(highlightRestrooms(tester), isFalse);
+
+      await tester.tap(find.text('Restrooms'));
+      await tester.pump();
+      expect(highlightRestrooms(tester), isTrue);
+
+      await tester.tap(find.text('Restrooms'));
+      await tester.pump();
+      expect(highlightRestrooms(tester), isFalse);
+    });
+
+    testWidgets('turns off when a room is searched for', (tester) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.tap(find.text('Restrooms'));
+      await tester.pump();
+      expect(highlightRestrooms(tester), isTrue);
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(highlightRestrooms(tester), isFalse);
+    });
+
+    testWidgets('keeps the highlight on when the floor changes', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.tap(find.text('Restrooms'));
+      await tester.tap(find.byTooltip('Change floor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('floor-option-2')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('floor-plan-KRH-CSP-2')),
+        findsOneWidget,
+      );
+      expect(highlightRestrooms(tester), isTrue);
+    });
+  });
+
   group('floor selector', () {
     Finder floorOption(int level) =>
         find.byKey(ValueKey('floor-option-$level'));

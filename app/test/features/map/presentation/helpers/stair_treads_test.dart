@@ -276,4 +276,35 @@ void main() {
       });
     }
   });
+
+  group('innerRectangle', () {
+    const distance = Distance(roundResult: false);
+    const metresPerLat = 111320.0;
+    const metresPerLng = 111320.0 * 0.69465837; // cos(46 deg)
+    LatLng at(double x, double y) =>
+        LatLng(46 + y / metresPerLat, -118 + x / metresPerLng);
+
+    test('is the middle of a rectangular room', () {
+      final inner = innerRectangle([at(0, 0), at(8, 0), at(8, 3), at(0, 3)]);
+
+      expect(distance(inner!.center, at(4, 1.5)), lessThan(0.01));
+      expect(inner.shortSide, closeTo(3, 0.01));
+    });
+
+    test('stays in the big part of an L-shaped room', () {
+      // An 8 x 3 m room with a 1.5 m wide hall running 4 m north from its
+      // west end, like the floor 2 women's restroom.
+      final inner = innerRectangle([
+        at(0, 0),
+        at(8, 0),
+        at(8, 3),
+        at(1.5, 3),
+        at(1.5, 7),
+        at(0, 7),
+      ]);
+
+      expect(distance(inner!.center, at(4, 1.5)), lessThan(0.01));
+      expect(inner.shortSide, closeTo(3, 0.01));
+    });
+  });
 }

@@ -901,9 +901,7 @@
             }
         },
         {
-            "type": "Feature",
             "geometry": {
-                "type": "Polygon",
                 "coordinates": [
                     [
                         [
@@ -927,19 +925,19 @@
                             46.04611956
                         ]
                     ]
-                ]
+                ],
+                "type": "Polygon"
             },
             "properties": {
+                "alt_name": "Women's restroom",
+                "category": "restroom.female",
                 "feature_type": "unit",
-                "category": "room",
-                "name": "302",
-                "alt_name": "Women's restroom"
-            }
+                "name": "302"
+            },
+            "type": "Feature"
         },
         {
-            "type": "Feature",
             "geometry": {
-                "type": "Polygon",
                 "coordinates": [
                     [
                         [
@@ -963,14 +961,16 @@
                             46.04608625
                         ]
                     ]
-                ]
+                ],
+                "type": "Polygon"
             },
             "properties": {
+                "alt_name": "Men's restroom",
+                "category": "restroom.male",
                 "feature_type": "unit",
-                "category": "room",
-                "name": "301",
-                "alt_name": "Men's restroom"
-            }
+                "name": "301"
+            },
+            "type": "Feature"
         },
         {
             "type": "Feature",

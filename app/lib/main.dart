@@ -10,7 +10,6 @@ import 'package:wwu_maps_app/features/location/domain/location_repository.dart';
 import 'package:wwu_maps_app/features/location/presentation/cubit/location_cubit.dart';
 import 'package:wwu_maps_app/features/map/data/asset_floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
-import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/map/presentation/map_page.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/data/osrm_walking_route_repository.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/domain/walking_route_repository.dart';
@@ -33,8 +32,7 @@ Future<void> main() async {
     roomIds: {
       for (final floor in pathPlanningRepository.preparedFloorPlans)
         for (final entry in floor.spaces.entries)
-          if (entry.value.unit.type == UnitType.room &&
-              entry.value.unit.name != null)
+          if (entry.value.unit.type.isRoom && entry.value.unit.name != null)
             entry.key,
     },
   );

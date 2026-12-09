@@ -47,6 +47,30 @@ void main() {
       expect(plan.doors, [(const LatLng(0, 0), const LatLng(0, 0.5))]);
     });
 
+    test('reads IMDF subcategories as their parent type', () {
+      final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
+        collection([
+          level,
+          feature(
+            '{"feature_type":"unit","category":"restroom.female","name":"302",'
+                '"alt_name":"Women\'s restroom"}',
+            '{"type":"Polygon","coordinates":$square}',
+          ),
+          feature(
+            '{"feature_type":"unit","category":"restroom","name":null}',
+            '{"type":"Polygon","coordinates":$square}',
+          ),
+        ]),
+      );
+
+      expect(plan.units.map((unit) => unit.type), [
+        UnitType.restroom,
+        UnitType.restroom,
+      ]);
+      expect(plan.units.first.name, '302');
+      expect(plan.units.map((unit) => unit.subcategory), ['female', null]);
+    });
+
     test('skips features it does not draw', () {
       final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
         collection([
@@ -100,12 +124,12 @@ void main() {
       );
     });
 
-    // Floor: (units, doors, stairwells).
-    const expected = {1: (51, 73, 5), 2: (62, 69, 4), 3: (52, 53, 4)};
+    // Floor: (units, doors, stairwells, restrooms).
+    const expected = {1: (51, 73, 5, 0), 2: (61, 68, 4, 2), 3: (52, 53, 4, 2)};
     for (final level in bundledFloors) {
       test('reads the bundled KRH-CSP floor $level plan', () {
         final plan = bundledFloor(level);
-        final (units, doors, stairwells) = expected[level]!;
+        final (units, doors, stairwells, restrooms) = expected[level]!;
 
         expect(plan.building, 'KRH-CSP');
         expect(plan.level, level);
@@ -118,6 +142,10 @@ void main() {
         expect(
           plan.units.where((unit) => unit.type == UnitType.elevator),
           hasLength(1),
+        );
+        expect(
+          plan.units.where((unit) => unit.type == UnitType.restroom),
+          hasLength(restrooms),
         );
       });
     }

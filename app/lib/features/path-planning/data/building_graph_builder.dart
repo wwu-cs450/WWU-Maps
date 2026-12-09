@@ -76,10 +76,10 @@ class BuildingGraphBuilder {
     // Original unit types still distinguish stairs from elevators, even though
     // both are represented by NodeType.stairway in the planner's graph.
     final below = lower.spaces.entries
-        .where((e) => e.value.unit.type != UnitType.room)
+        .where((e) => !e.value.unit.type.isRoom)
         .toList();
     final above = upper.spaces.entries
-        .where((e) => e.value.unit.type != UnitType.room)
+        .where((e) => !e.value.unit.type.isRoom)
         .toList();
 
     // A link must be the unique best match in BOTH directions. This avoids
@@ -235,7 +235,7 @@ class _FloorGraphBuilder {
     // 1. Enclosed spaces start without neighbors. Doors are added separately.
     for (final entry in prepared.spaces.entries) {
       addNode(entry.key, entry.value.center, switch (entry.value.unit.type) {
-        UnitType.room => NodeType.room,
+        UnitType.room || UnitType.restroom => NodeType.room,
         UnitType.stairs || UnitType.elevator => NodeType.stairway,
       });
     }

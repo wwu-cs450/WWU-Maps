@@ -44,6 +44,30 @@ void main() {
       },
     );
 
+    test('a restroom connects through its door as a room', () {
+      final repository = PredefinedPathPlanningRepository.fromFloorPlan(
+        _floor(
+          [
+            FloorUnit(
+              type: UnitType.restroom,
+              name: 'WC',
+              outline: left.outline,
+            ),
+            right,
+          ],
+          [door],
+        ),
+      );
+      final ids = repository.preparedFloorPlan!.spaces.keys.toList();
+      expect(repository.nodes[ids.first]!.type, NodeType.room);
+      expect(
+        PathFinder(repository.nodes)
+            .findShortestPath(ids.first, ids.last)
+            .found,
+        isTrue,
+      );
+    });
+
     test(
       'represents elevators as stairway nodes while preserving source type',
       () {

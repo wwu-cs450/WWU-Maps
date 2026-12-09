@@ -1,6 +1,5 @@
 import 'package:wwu_maps_app/features/map/data/asset_floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
-import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/path-planning/data/building_graph_builder.dart';
 import 'package:wwu_maps_app/features/path-planning/data/floor_plan_preparer.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/models/graph_node.dart';
@@ -84,7 +83,7 @@ class PredefinedPathPlanningRepository implements PathPlanningRepository {
         continue;
       }
       for (final entry in prepared.spaces.entries) {
-        if (entry.value.unit.type == UnitType.room &&
+        if (entry.value.unit.type.isRoom &&
             entry.value.unit.name?.toUpperCase() == name) {
           return entry.key;
         }

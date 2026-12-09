@@ -1010,44 +1010,7 @@
             }
         },
         {
-            "type": "Feature",
             "geometry": {
-                "type": "Polygon",
-                "coordinates": [
-                    [
-                        [
-                            -118.39052935,
-                            46.04602421
-                        ],
-                        [
-                            -118.39051047,
-                            46.04602439
-                        ],
-                        [
-                            -118.39051121,
-                            46.04606074
-                        ],
-                        [
-                            -118.39053009,
-                            46.04606055
-                        ],
-                        [
-                            -118.39052935,
-                            46.04602421
-                        ]
-                    ]
-                ]
-            },
-            "properties": {
-                "feature_type": "unit",
-                "category": "room",
-                "name": null
-            }
-        },
-        {
-            "type": "Feature",
-            "geometry": {
-                "type": "Polygon",
                 "coordinates": [
                     [
                         [
@@ -1071,18 +1034,19 @@
                             46.04602439
                         ]
                     ]
-                ]
+                ],
+                "type": "Polygon"
             },
             "properties": {
+                "alt_name": "Men's restroom",
+                "category": "restroom.male",
                 "feature_type": "unit",
-                "category": "room",
                 "name": null
-            }
+            },
+            "type": "Feature"
         },
         {
-            "type": "Feature",
             "geometry": {
-                "type": "Polygon",
                 "coordinates": [
                     [
                         [
@@ -1098,6 +1062,18 @@
                             46.04602523
                         ],
                         [
+                            -118.39051047,
+                            46.04602439
+                        ],
+                        [
+                            -118.39051121,
+                            46.04606074
+                        ],
+                        [
+                            -118.39053009,
+                            46.04606055
+                        ],
+                        [
                             -118.39052935,
                             46.04602421
                         ],
@@ -1106,13 +1082,16 @@
                             46.045998
                         ]
                     ]
-                ]
+                ],
+                "type": "Polygon"
             },
             "properties": {
+                "alt_name": "Women's restroom",
+                "category": "restroom.female",
                 "feature_type": "unit",
-                "category": "room",
                 "name": null
-            }
+            },
+            "type": "Feature"
         },
         {
             "type": "Feature",
@@ -2961,27 +2940,6 @@
                     [
                         -118.39051493,
                         46.0460607
-                    ]
-                ]
-            },
-            "properties": {
-                "feature_type": "opening",
-                "category": "door",
-                "name": null
-            }
-        },
-        {
-            "type": "Feature",
-            "geometry": {
-                "type": "LineString",
-                "coordinates": [
-                    [
-                        -118.39051331,
-                        46.04602436
-                    ],
-                    [
-                        -118.39052625,
-                        46.04602424
                     ]
                 ]
             },
