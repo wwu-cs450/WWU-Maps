@@ -74,6 +74,25 @@ void main() {
       expect(plan.units, isEmpty);
     });
 
+    test('reads authored hallway lines in longitude-latitude order', () {
+      final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
+        collection([
+          level,
+          feature(
+            '{"feature_type":"path","category":"hallway"}',
+            '{"type":"LineString","coordinates":[[0.1,0.2],[0.3,0.4],[0.5,0.6]]}',
+          ),
+        ]),
+      );
+      expect(plan.hallwayPaths, [
+        [
+          const LatLng(0.2, 0.1),
+          const LatLng(0.4, 0.3),
+          const LatLng(0.6, 0.5),
+        ],
+      ]);
+    });
+
     test('rejects a file without a level', () {
       expect(
         () => AssetFloorPlanRepository.parseFloorPlanGeoJson(collection([])),
