@@ -17,7 +17,9 @@ import 'package:wwu_maps_app/features/path-planning/presentation/demo_route.dart
 import 'package:wwu_maps_app/features/search/data/floor_plan_room_repository.dart';
 import 'package:wwu_maps_app/main.dart';
 
+import '../../../mocks/mock_campus_repository.dart';
 import '../../../mocks/mock_location_repository.dart';
+import '../../../mocks/mock_walking_route_repository.dart';
 
 void main() {
   late PredefinedPathPlanningRepository repository;
@@ -118,6 +120,8 @@ void main() {
           floorPlanRepository: floors,
           pathPlanningRepository: building,
           initialRoute: route,
+          campusRepository: MockCampusRepository([]),
+          walkingRouteRepository: MockWalkingRouteRepository(),
         ),
       );
       await tester.pumpAndSettle();
@@ -163,6 +167,8 @@ void main() {
           floorPlanRepository: floorPlans,
           pathPlanningRepository: repository,
           initialRoute: route,
+          campusRepository: MockCampusRepository([]),
+          walkingRouteRepository: MockWalkingRouteRepository(),
         ),
       );
       await tester.pumpAndSettle();
@@ -205,12 +211,60 @@ void main() {
       );
       expect(
         find.text(
-          'No route is available from the demo starting point to this room.',
+          'No route is available from this starting point to this room.',
         ),
         findsOneWidget,
       );
     },
   );
+
+  testWidgets('the indoor starting-room prompt uses generated graph IDs', (
+    tester,
+  ) async {
+    final floorPlans = _DemoFloorPlans(repository.preparedFloorPlan!.floorPlan);
+    final locations = MockLocationRepository();
+    await tester.pumpWidget(
+      MainApp(
+        locationRepository: locations,
+        roomRepository: FloorPlanRoomRepository(floorPlans),
+        floorPlanRepository: floorPlans,
+        pathPlanningRepository: repository,
+        initialRoute: route,
+        campusRepository: MockCampusRepository([]),
+        walkingRouteRepository: MockWalkingRouteRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final roomCenter = repository.nodes[route.endId]!.location;
+    locations.emitLocation(
+      userLocation(roomCenter.latitude, roomCenter.longitude),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(SearchBar), roomName);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Where are you starting from?'), findsOneWidget);
+    await tester.tap(find.text('Near some other room'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Room number',
+      ),
+      roomName,
+    );
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    final state = tester
+        .element(find.byType(MapPage))
+        .read<PathPlanningCubit>()
+        .state;
+    expect(state, isA<PathPlanningResult>());
+    expect((state as PathPlanningResult).result.nodeIds, [route.endId]);
+  });
 }
 
 class _DemoFloorPlans implements FloorPlanRepository {

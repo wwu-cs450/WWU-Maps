@@ -15,6 +15,16 @@ class PathPlanningCubit extends Cubit<PathPlanningState> {
 
   GraphNode? get startNode => nodes[startNodeId];
 
+  String? nodeIdForRoom({
+    required String building,
+    required int floorLevel,
+    required String roomName,
+  }) => _repository.nodeIdForRoom(
+    building: building,
+    floorLevel: floorLevel,
+    roomName: roomName,
+  );
+
   void showRouteToRoom({
     required String building,
     required int floorLevel,

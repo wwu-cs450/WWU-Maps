@@ -10,10 +10,12 @@ import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dar
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_state.dart';
 import 'package:wwu_maps_app/main.dart';
 
+import '../../../mocks/mock_campus_repository.dart';
 import '../../../mocks/mock_floor_plan_repository.dart';
 import '../../../mocks/mock_location_repository.dart';
 import '../../../mocks/mock_path_planning_repository.dart';
 import '../../../mocks/mock_room_repository.dart';
+import '../../../mocks/mock_walking_route_repository.dart';
 
 void main() {
   late MockLocationRepository repository;
@@ -31,6 +33,8 @@ void main() {
         roomRepository: MockRoomRepository({'101'}),
         floorPlanRepository: floorPlans,
         pathPlanningRepository: MockPathPlanningRepository(),
+        campusRepository: MockCampusRepository([]),
+        walkingRouteRepository: MockWalkingRouteRepository(),
       ),
     );
     await tester.pump();
@@ -262,6 +266,27 @@ void main() {
 
       expect(find.text("Room KRH 999 doesn't exist"), findsNothing);
     });
+
+    testWidgets('asks for starting location when navigation begins inside', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      repository.emitLocation(userLocation(46.0462, -118.3902));
+      await pumpLocationUpdate(tester);
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pump();
+
+      expect(find.text('Where are you starting from?'), findsOneWidget);
+      expect(find.text('Outside, but GPS is just buggy'), findsOneWidget);
+      expect(find.text('Inside, near room 301'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+
+      expect(find.text('Where are you starting from?'), findsNothing);
+    });
   });
 
   testWidgets('draws the KRH-CSP floor 3 plan', (tester) async {
@@ -341,4 +366,44 @@ void main() {
       findsOneWidget,
     );
   });
+
+  // The three tests below describe a "Get directions" prompt that is not built
+  // yet, so they are skipped until it is.
+  testWidgets('shows in-building navigation prompt when near a target', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    repository.emitLocation(userLocation(46.0466, -118.3888));
+    await pumpLocationUpdate(tester);
+
+    expect(find.text('You are near your destination.'), findsOneWidget);
+    expect(find.text('Get directions'), findsOneWidget);
+  }, skip: true);
+
+  testWidgets('tapping directions button starts navigation', (tester) async {
+    await pumpApp(tester);
+    repository.emitLocation(userLocation(46.0466, -118.3888));
+    await pumpLocationUpdate(tester);
+
+    await tester.tap(find.text('Get directions'));
+    await tester.pump();
+
+    expect(find.text('Navigating to your destination...'), findsOneWidget);
+  }, skip: true);
+
+  testWidgets(
+    'shows in-building starting-location prompt when first entering',
+    (tester) async {
+      await pumpApp(tester);
+      repository.emitLocation(userLocation(46.0466, -118.3888));
+      await pumpLocationUpdate(tester);
+
+      expect(
+        find.text('You are starting near a target location.'),
+        findsOneWidget,
+      );
+      expect(find.text('Get directions'), findsOneWidget);
+    },
+    skip: true,
+  );
 }
