@@ -11,6 +11,26 @@
       "type": "dart"
     },
     {
+      "name": "app (show routing nodes)",
+      "cwd": "${workspaceFolder}/app",
+      "program": "${workspaceFolder}/app/lib/main.dart",
+      "request": "launch",
+      "type": "dart",
+      "toolArgs": [
+        "--dart-define=SHOW_PATH_PLANNING_DEBUG_NODES=true"
+      ]
+    },
+    {
+      "name": "app (OSM only diagnostic)",
+      "cwd": "${workspaceFolder}/app",
+      "program": "${workspaceFolder}/app/lib/main.dart",
+      "request": "launch",
+      "type": "dart",
+      "toolArgs": [
+        "--dart-define=MAP_OSM_ONLY=true"
+      ]
+    },
+    {
       "name": "app (profile mode)",
       "cwd": "app",
       "request": "launch",

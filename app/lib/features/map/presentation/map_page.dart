@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -21,6 +22,9 @@ import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_cubit.dart';
 import 'package:wwu_maps_app/features/search/presentation/cubit/search_state.dart';
 import 'package:wwu_maps_app/features/search/presentation/room_search_bar.dart';
+
+/// Isolate base-map loading/rendering without changing normal app behavior.
+const _osmOnly = kDebugMode && bool.fromEnvironment('MAP_OSM_ONLY');
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -158,6 +162,7 @@ class _MapPageState extends State<MapPage> {
       child: BlocConsumer<LocationCubit, LocationState>(
         listener: (context, state) => _centerOnUserOnce(state),
         builder: (context, state) {
+          final plan = _floorPlan;
           final pathState = context.watch<PathPlanningCubit>().state;
           final path = switch (pathState) {
             PathPlanningResult(:final result) => result,
@@ -189,7 +194,7 @@ class _MapPageState extends State<MapPage> {
                       ),
                       children: [
                         OpenStreetMapLayer(),
-                        if (_floorPlan case final plan?) ...[
+                        if (!_osmOnly && plan != null) ...[
                           FloorPlanLayer(
                             plan: plan,
                             highlightedRoom: _highlightedRoomOn(plan),
@@ -201,17 +206,17 @@ class _MapPageState extends State<MapPage> {
                             path: path,
                           ),
                         ],
-                        if (state case LocationTracking(:final location))
-                          ...userLocationLayers(location),
+                        if (!_osmOnly && state is LocationTracking)
+                          ...userLocationLayers(state.location),
                       ],
                     ),
-                    _topControls(),
+                    if (!_osmOnly) _topControls(),
                   ],
                 ),
               ),
               // Above the Scaffold so the scrim also covers the app bar.
-              if (state case LocationUnavailable(:final failure))
-                LocationErrorDialog(failure: failure),
+              if (!_osmOnly && state is LocationUnavailable)
+                LocationErrorDialog(failure: state.failure),
             ],
           );
         },
