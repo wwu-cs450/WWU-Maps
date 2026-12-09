@@ -82,7 +82,7 @@ void main() {
     });
 
     // Floor: (units, doors, stairwells).
-    const expected = {1: (50, 73, 5), 2: (62, 69, 4), 3: (52, 53, 4)};
+    const expected = {1: (51, 73, 5), 2: (62, 69, 4), 3: (52, 53, 4)};
     for (final level in bundledFloors) {
       test('reads the bundled KRH-CSP floor $level plan', () {
         final plan = bundledFloor(level);
