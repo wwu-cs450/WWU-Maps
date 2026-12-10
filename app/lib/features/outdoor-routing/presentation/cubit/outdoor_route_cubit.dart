@@ -35,22 +35,52 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
     }
   }
 
+  /// Stops active outdoor navigation and invalidates pending routing results.
+  void clear() {
+    ++_generation;
+    if (!isClosed) {
+      emit(OutdoorRouteIdle(state.entrances));
+    }
+  }
+
   /// Routes from [origin] to every entrance and keeps the shortest route.
   ///
   /// If [buildingOutline] is supplied and [origin] is inside or on it, the
   /// effective origin is moved to the nearest position outside the building.
-  Future<void> routeFrom(LatLng origin, {List<LatLng>? buildingOutline}) async {
+  /// Supplying [buildingCode] limits candidates to entrances of that building.
+  Future<void> routeFrom(
+    LatLng origin, {
+    List<LatLng>? buildingOutline,
+    String? buildingCode,
+  }) async {
     final generation = ++_generation;
-    final entrances = await _loadEntrances();
+    final loadedEntrances = await _loadEntrances();
     if (_isStale(generation)) {
       return;
     }
+
+    final entrances = buildingCode == null
+        ? loadedEntrances
+        : loadedEntrances
+              .where((entrance) => entrance.buildingCode == buildingCode)
+              .toList(growable: false);
 
     final effectiveOrigin = buildingOutline == null
         ? origin
         : BuildingPolygonGeometry.nearestOutsidePoint(origin, buildingOutline);
 
     emit(OutdoorRouteLoading(entrances, effectiveOrigin));
+
+    if (entrances.isEmpty) {
+      emit(
+        OutdoorRouteFailure(
+          entrances,
+          effectiveOrigin,
+          'No entrances are available for this building.',
+        ),
+      );
+      return;
+    }
 
     final results = await Future.wait([
       for (final entrance in entrances) _tryRoute(effectiveOrigin, entrance),
@@ -59,11 +89,11 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
       return;
     }
 
+    final routes = results.whereType<EntranceRoute>().toList(growable: false);
     EntranceRoute? best;
-    for (final result in results) {
-      if (result != null &&
-          (best == null ||
-              result.route.distanceMeters < best.route.distanceMeters)) {
+    for (final result in routes) {
+      if (best == null ||
+          result.route.distanceMeters < best.route.distanceMeters) {
         best = result;
       }
     }
@@ -77,7 +107,7 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
         ),
       );
     } else {
-      emit(OutdoorRouteFound(entrances, effectiveOrigin, best));
+      emit(OutdoorRouteFound(entrances, effectiveOrigin, best, routes: routes));
     }
   }
 

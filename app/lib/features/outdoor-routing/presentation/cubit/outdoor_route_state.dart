@@ -41,13 +41,21 @@ final class OutdoorRouteLoading extends OutdoorRouteState {
 
 /// [best] is the shortest of the routes from [origin] to each entrance.
 final class OutdoorRouteFound extends OutdoorRouteState {
-  const OutdoorRouteFound(super.entrances, this.origin, this.best);
+  const OutdoorRouteFound(
+    super.entrances,
+    this.origin,
+    this.best, {
+    this.routes = const [],
+  });
 
   final LatLng origin;
   final EntranceRoute best;
 
+  /// Every reachable route considered for this origin.
+  final List<EntranceRoute> routes;
+
   @override
-  List<Object?> get props => [entrances, origin, best];
+  List<Object?> get props => [entrances, origin, best, routes];
 }
 
 /// No entrance could be reached from [origin].

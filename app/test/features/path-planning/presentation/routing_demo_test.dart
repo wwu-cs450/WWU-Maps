@@ -263,7 +263,17 @@ void main() {
         .read<PathPlanningCubit>()
         .state;
     expect(state, isA<PathPlanningResult>());
-    expect((state as PathPlanningResult).result.nodeIds, [route.endId]);
+    final result = (state as PathPlanningResult).result;
+    expect(result.nodeIds.first, isNot(route.endId));
+    expect(
+      tester
+          .element(find.byType(MapPage))
+          .read<PathPlanningCubit>()
+          .nodes[result.nodeIds.first]!
+          .type,
+      NodeType.hallway,
+    );
+    expect(result.nodeIds.last, route.endId);
   });
 }
 

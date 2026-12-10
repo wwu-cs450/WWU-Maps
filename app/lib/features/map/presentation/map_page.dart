@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,7 +25,11 @@ import 'package:wwu_maps_app/features/map/presentation/starting_location_dialog.
 import 'package:wwu_maps_app/features/map/presentation/user_location_layers.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/domain/building_polygon_geometry.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_cubit.dart';
+import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_state.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/outdoor_route_summary.dart';
+import 'package:wwu_maps_app/features/path-planning/domain/models/graph_node.dart';
+import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart';
+import 'package:wwu_maps_app/features/path-planning/domain/path_finder.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_cubit.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_state.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
@@ -81,6 +86,12 @@ class _MapPageState extends State<MapPage> {
   /// The room the user last searched for, highlighted on its floor.
   RoomLocation? _searchedRoom;
 
+  /// Whether outdoor navigation is still active for [_searchedRoom].
+  bool _outdoorNavigationActive = false;
+
+  /// Whether the user has explicitly selected an indoor starting location.
+  bool _indoorStartChoiceMade = false;
+
   /// Whether the restrooms on the floor being viewed are highlighted.
   bool _showRestrooms = false;
 
@@ -95,20 +106,55 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// Recalculates the outdoor route whenever the (real or debug) position
-  /// changes.
+  /// changes, while a room navigation request is active.
   void _routeFrom(LocationState state) {
+    if (!_outdoorNavigationActive || _searchedRoom == null) {
+      return;
+    }
     if (state case LocationTracking(:final location)) {
+      final room = _searchedRoom!;
+      final buildingCode = room.building.split('-').first;
       unawaited(
         context.read<OutdoorRouteCubit>().routeFrom(
           location.point,
           buildingOutline: _floorPlan?.outline,
+          buildingCode: buildingCode,
         ),
       );
     }
   }
 
+  void _checkEntranceArrival(UserLocation location) {
+    if (!_outdoorNavigationActive ||
+        _indoorStartChoiceMade ||
+        _searchedRoom == null) {
+      return;
+    }
+
+    final outdoor = context.read<OutdoorRouteCubit>().state;
+    if (outdoor is! OutdoorRouteFound) {
+      return;
+    }
+
+    const distance = Distance();
+    final meters = distance.as(
+      LengthUnit.Meter,
+      location.point,
+      outdoor.best.entrance.point,
+    );
+    final threshold = math.max(15.0, location.accuracyMeters * 2.0);
+    if (meters <= threshold) {
+      _outdoorNavigationActive = false;
+      context.read<OutdoorRouteCubit>().clear();
+      _selectBestIndoorEntrance(outdoor);
+    }
+  }
+
   void _onLocationChanged(LocationState state) {
     _centerOnUserOnce(state);
+    if (state case LocationTracking(:final location)) {
+      _checkEntranceArrival(location);
+    }
     _routeFrom(state);
     // Bring a hand-picked location into view, e.g. one typed in far away.
     if (state case LocationTracking(:final location)
@@ -234,6 +280,10 @@ class _MapPageState extends State<MapPage> {
   Future<void> _startNavigation(RoomLocation room) async {
     final pathPlanning = context.read<PathPlanningCubit>();
     pathPlanning.clear();
+    context.read<OutdoorRouteCubit>().clear();
+
+    _indoorStartChoiceMade = false;
+    _outdoorNavigationActive = true;
 
     var startId = pathPlanning.startNodeId;
     final locationState = context.read<LocationCubit>().state;
@@ -255,19 +305,27 @@ class _MapPageState extends State<MapPage> {
           return;
         }
         if (choice is RoomStartingLocation) {
+          _indoorStartChoiceMade = true;
+          _outdoorNavigationActive = false;
+          context.read<OutdoorRouteCubit>().clear();
+
           final startRoom = await context.read<RoomRepository>().findRoom(
             RoomQuery(roomNumber: choice.roomNumber),
           );
           if (!mounted) {
             return;
           }
-          startId = startRoom == null
+          final roomNodeId = startRoom == null
               ? null
               : pathPlanning.nodeIdForRoom(
                   building: startRoom.building,
                   floorLevel: startRoom.level,
                   roomName: startRoom.name,
                 );
+          startId = roomNodeId == null
+              ? null
+              : pathPlanning.hallwayNodeIdForRoom(roomNodeId);
+          pathPlanning.setStartNodeId(startId);
         }
       }
     }
@@ -277,13 +335,183 @@ class _MapPageState extends State<MapPage> {
       floorLevel: room.level,
       roomName: room.name,
     );
-    pathPlanning.showShortestPath(startId ?? '', endId ?? '');
+
+    if (_indoorStartChoiceMade) {
+      if (startId != null && endId != null) {
+        pathPlanning.showShortestPath(startId, endId);
+      } else {
+        pathPlanning.showShortestPath(
+          startId ?? '',
+          endId ?? '$room.building:${room.level}:${room.name}',
+        );
+      }
+    } else if (endId != null) {
+      // Preserve a valid demo/fallback route until outdoor candidates arrive.
+      if (startId != null) {
+        pathPlanning.showShortestPath(startId, endId);
+      }
+      // The combined route listener replaces this with the shortest entrance
+      // once all outdoor and indoor candidates have been evaluated.
+      _routeFrom(locationState);
+    } else {
+      pathPlanning.showShortestPath(startId ?? '', '');
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No route is available from this starting point to this room.',
+          ),
+        ),
+      );
+      return;
+    }
+
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (pathPlanning.state is PathPlanningNotFound) {
       const message =
           'No route is available from this starting point to this room.';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  void _selectCombinedRoute(OutdoorRouteFound outdoor) {
+    if (!_outdoorNavigationActive ||
+        _indoorStartChoiceMade ||
+        _searchedRoom == null) {
+      return;
+    }
+
+    final room = _searchedRoom!;
+    final pathPlanning = context.read<PathPlanningCubit>();
+    final endId = pathPlanning.nodeIdForRoom(
+      building: room.building,
+      floorLevel: room.level,
+      roomName: room.name,
+    );
+    if (endId == null) {
+      return;
+    }
+
+    final pathFinder = PathFinder(pathPlanning.nodes);
+    EntranceRoute? best;
+    String? bestStartId;
+    var bestTotal = double.infinity;
+
+    for (final candidate
+        in outdoor.routes.isEmpty ? [outdoor.best] : outdoor.routes) {
+      final entrance = candidate.entrance;
+      GraphNode? indoorEntrance;
+      var nearestMeters = double.infinity;
+      const geodesic = Distance();
+
+      for (final node in pathPlanning.nodes.values) {
+        if (node.type != NodeType.entranceExit ||
+            node.buildingName != room.building ||
+            node.floorLevel != entrance.floor) {
+          continue;
+        }
+        final meters = geodesic.as(
+          LengthUnit.Meter,
+          entrance.point,
+          node.location,
+        );
+        if (meters < nearestMeters) {
+          nearestMeters = meters;
+          indoorEntrance = node;
+        }
+      }
+
+      if (indoorEntrance == null) {
+        continue;
+      }
+
+      final indoor = pathFinder.findShortestPath(indoorEntrance.id, endId);
+      if (!indoor.found) {
+        continue;
+      }
+
+      final total = candidate.route.distanceMeters + indoor.totalDistance;
+      if (total < bestTotal) {
+        bestTotal = total;
+        best = candidate;
+        bestStartId = indoorEntrance.id;
+      }
+    }
+
+    if (best == null || bestStartId == null) {
+      return;
+    }
+
+    pathPlanning.setStartNodeId(bestStartId);
+    pathPlanning.showShortestPath(bestStartId, endId);
+  }
+
+  void _selectBestIndoorEntrance(OutdoorRouteFound outdoor) {
+    if (_searchedRoom == null) {
+      return;
+    }
+    _selectCombinedRouteFrom(outdoor);
+  }
+
+  void _selectCombinedRouteFrom(OutdoorRouteFound outdoor) {
+    if (_searchedRoom == null) {
+      return;
+    }
+
+    final room = _searchedRoom!;
+    final pathPlanning = context.read<PathPlanningCubit>();
+    final endId = pathPlanning.nodeIdForRoom(
+      building: room.building,
+      floorLevel: room.level,
+      roomName: room.name,
+    );
+    if (endId == null) {
+      return;
+    }
+
+    final pathFinder = PathFinder(pathPlanning.nodes);
+    String? bestStartId;
+    var bestTotal = double.infinity;
+
+    for (final candidate
+        in outdoor.routes.isEmpty ? [outdoor.best] : outdoor.routes) {
+      GraphNode? indoorEntrance;
+      var nearestMeters = double.infinity;
+      const geodesic = Distance();
+      for (final node in pathPlanning.nodes.values) {
+        if (node.type == NodeType.entranceExit &&
+            node.buildingName == room.building &&
+            node.floorLevel == candidate.entrance.floor) {
+          final meters = geodesic.as(
+            LengthUnit.Meter,
+            candidate.entrance.point,
+            node.location,
+          );
+          if (meters < nearestMeters) {
+            nearestMeters = meters;
+            indoorEntrance = node;
+          }
+        }
+      }
+      if (indoorEntrance == null) {
+        continue;
+      }
+
+      final indoor = pathFinder.findShortestPath(indoorEntrance.id, endId);
+      if (!indoor.found) {
+        continue;
+      }
+      final total = candidate.route.distanceMeters + indoor.totalDistance;
+      if (total < bestTotal) {
+        bestTotal = total;
+        bestStartId = indoorEntrance.id;
+      }
+    }
+
+    if (bestStartId != null) {
+      pathPlanning.setStartNodeId(bestStartId);
+      pathPlanning.showShortestPath(bestStartId, endId);
     }
   }
 
@@ -295,119 +523,129 @@ class _MapPageState extends State<MapPage> {
           case SearchSubmitted(:final room):
             unawaited(_startNavigation(room));
           case SearchRoomNotFound() || SearchIdle():
+            _outdoorNavigationActive = false;
+            _indoorStartChoiceMade = false;
             setState(() => _searchedRoom = null);
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            context.read<OutdoorRouteCubit>().clear();
             context.read<PathPlanningCubit>().clear();
         }
       },
-      child: BlocConsumer<LocationCubit, LocationState>(
-        listener: (context, state) => _onLocationChanged(state),
-        builder: (context, state) {
-          final plan = _floorPlan;
-          final pathState = context.watch<PathPlanningCubit>().state;
-          final path = switch (pathState) {
-            PathPlanningResult(:final result) => result,
-            _ => null,
-          };
-          final outdoorRoute = context.watch<OutdoorRouteCubit>().state;
+      child: BlocListener<OutdoorRouteCubit, OutdoorRouteState>(
+        listener: (context, outdoorState) {
+          if (outdoorState is OutdoorRouteFound) {
+            _selectCombinedRoute(outdoorState);
+          }
+        },
+        child: BlocConsumer<LocationCubit, LocationState>(
+          listener: (context, state) => _onLocationChanged(state),
+          builder: (context, state) {
+            final plan = _floorPlan;
+            final pathState = context.watch<PathPlanningCubit>().state;
+            final path = switch (pathState) {
+              PathPlanningResult(:final result) => result,
+              _ => null,
+            };
+            final outdoorRoute = context.watch<OutdoorRouteCubit>().state;
 
-          return Stack(
-            children: [
-              Scaffold(
-                resizeToAvoidBottomInset: false,
-                body: Stack(
-                  children: [
-                    FlutterMap(
-                      mapController: _mapController,
-                      options: MapOptions(
-                        initialCenter:
-                            context
-                                .read<PathPlanningCubit>()
-                                .startNode
-                                ?.location ??
-                            _campusCenter,
-                        initialZoom: 18,
-                        onTap: _onMapTap,
-                        onMapReady: () {
-                          _mapReady = true;
-                          _centerOnUserOnce(
-                            context.read<LocationCubit>().state,
-                          );
-                        },
-                      ),
-                      children: [
-                        OpenStreetMapLayer(),
-                        if (!_osmOnly && plan != null) ...[
-                          FloorPlanLayer(
-                            plan: plan,
-                            highlightedRoom: _highlightedRoomOn(plan),
-                            highlightRestrooms: _showRestrooms,
-                          ),
-                          ProposedPathLayer(
-                            building: plan.building,
-                            floorLevel: plan.level,
-                            nodes: context.read<PathPlanningCubit>().nodes,
-                            path: path,
-                          ),
+            return Stack(
+              children: [
+                Scaffold(
+                  resizeToAvoidBottomInset: false,
+                  body: Stack(
+                    children: [
+                      FlutterMap(
+                        mapController: _mapController,
+                        options: MapOptions(
+                          initialCenter:
+                              context
+                                  .read<PathPlanningCubit>()
+                                  .startNode
+                                  ?.location ??
+                              _campusCenter,
+                          initialZoom: 18,
+                          onTap: _onMapTap,
+                          onMapReady: () {
+                            _mapReady = true;
+                            _centerOnUserOnce(
+                              context.read<LocationCubit>().state,
+                            );
+                          },
+                        ),
+                        children: [
+                          OpenStreetMapLayer(),
+                          if (!_osmOnly && plan != null) ...[
+                            FloorPlanLayer(
+                              plan: plan,
+                              highlightedRoom: _highlightedRoomOn(plan),
+                              highlightRestrooms: _showRestrooms,
+                            ),
+                            ProposedPathLayer(
+                              building: plan.building,
+                              floorLevel: plan.level,
+                              nodes: context.read<PathPlanningCubit>().nodes,
+                              path: path,
+                            ),
+                          ],
+                          if (!_osmOnly)
+                            ...outdoorRouteLayers(
+                              outdoorRoute,
+                              buildingOutline: _floorPlan?.outline,
+                            ),
+                          if (!_osmOnly && state is LocationTracking)
+                            ...userLocationLayers(state.location),
                         ],
-                        if (!_osmOnly)
-                          ...outdoorRouteLayers(
-                            outdoorRoute,
-                            buildingOutline: _floorPlan?.outline,
+                      ),
+                      if (!_osmOnly) _topControls(),
+                      if (!_osmOnly)
+                        const Align(
+                          alignment: Alignment.bottomCenter,
+                          child: SafeArea(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(16, 16, 88, 16),
+                              child: OutdoorRouteSummary(),
+                            ),
                           ),
-                        if (!_osmOnly && state is LocationTracking)
-                          ...userLocationLayers(state.location),
-                      ],
-                    ),
-                    if (!_osmOnly) _topControls(),
-                    if (!_osmOnly)
-                      const Align(
-                        alignment: Alignment.bottomCenter,
-                        child: SafeArea(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(16, 16, 88, 16),
-                            child: OutdoorRouteSummary(),
+                        ),
+                    ],
+                  ),
+                ),
+                // Above the Scaffold so the scrim also covers the app bar.
+                if (!_osmOnly && state is LocationUnavailable)
+                  LocationErrorDialog(failure: state.failure),
+                // Above the error dialog so a location can still be faked when
+                // GPS is unavailable (e.g. on an emulator or desktop).
+                if (!_osmOnly && widget.showDebugControls) ...[
+                  if (_pickingLocation)
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 88),
+                          child: PickLocationBanner(
+                            onCancel: () =>
+                                setState(() => _pickingLocation = false),
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              // Above the Scaffold so the scrim also covers the app bar.
-              if (!_osmOnly && state is LocationUnavailable)
-                LocationErrorDialog(failure: state.failure),
-              // Above the error dialog so a location can still be faked when
-              // GPS is unavailable (e.g. on an emulator or desktop).
-              if (!_osmOnly && widget.showDebugControls) ...[
-                if (_pickingLocation)
+                    ),
                   Align(
-                    alignment: Alignment.topCenter,
+                    alignment: Alignment.bottomRight,
                     child: SafeArea(
                       child: Padding(
-                        padding: const EdgeInsets.only(top: 88),
-                        child: PickLocationBanner(
-                          onCancel: () =>
-                              setState(() => _pickingLocation = false),
+                        padding: const EdgeInsets.all(16),
+                        child: LocationDebugControls(
+                          onPickOnMap: () =>
+                              setState(() => _pickingLocation = true),
                         ),
                       ),
                     ),
                   ),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: LocationDebugControls(
-                        onPickOnMap: () =>
-                            setState(() => _pickingLocation = true),
-                      ),
-                    ),
-                  ),
-                ),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
