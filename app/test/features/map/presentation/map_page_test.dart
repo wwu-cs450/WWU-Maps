@@ -411,7 +411,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('floor-plan-KRH-CSP-3')), findsNothing);
-      // The initial path only runs on floor 3.
       expect(
         find.byKey(const ValueKey('proposed-path-KRH-CSP-3')),
         findsNothing,
@@ -419,16 +418,11 @@ void main() {
     });
   });
 
-  testWidgets('draws the initial optimal path on the active floor', (
-    tester,
-  ) async {
+  testWidgets('draws no path until a destination is searched', (tester) async {
     await pumpApp(tester);
     await tester.pump();
 
-    expect(
-      find.byKey(const ValueKey('proposed-path-KRH-CSP-3')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('proposed-path-KRH-CSP-3')), findsNothing);
   });
 
   // The three tests below describe a "Get directions" prompt that is not built
