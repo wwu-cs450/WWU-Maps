@@ -182,20 +182,49 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
 
-      expect(floorPlans.requests.last, ('KRH-CSP', 1));
+      expect(floorPlans.requests.last, ('KRH-CSP', 3));
       expect(
-        find.byKey(const ValueKey('floor-plan-KRH-CSP-1')),
+        find.byKey(const ValueKey('floor-plan-KRH-CSP-3')),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel(RegExp('^Floor 1')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Floor 3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('floor-plan-KRH-CSP-1')), findsNothing);
     });
 
-    testWidgets('highlights the searched room on its floor', (tester) async {
+    testWidgets('does not change the floor of the searched room', (
+      tester,
+    ) async {
       await pumpApp(tester);
       await tester.pump();
 
       await tester.enterText(find.byType(SearchBar), '101');
       await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(floorPlans.requests.last, ('KRH-CSP', 3));
+      expect(
+        find.byKey(const ValueKey('floor-plan-KRH-CSP-3')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('^Floor 3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('floor-plan-KRH-CSP-1')), findsNothing);
+    });
+
+    testWidgets('keeps the searched room highlight for its floor', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(highlightedRoom(tester), isNull);
+
+      await tester.tap(find.byTooltip('Change floor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('floor-option-1')));
       await tester.pumpAndSettle();
 
       expect(highlightedRoom(tester), '101');

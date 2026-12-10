@@ -217,9 +217,6 @@ class _MapPageState extends State<MapPage> {
       _searchedRoom = room;
       _showRestrooms = false;
     });
-    if (room.building == _building && room.level != _level) {
-      _selectFloor(room.level);
-    }
     if (_mapReady) {
       _mapController.move(room.center, _roomZoom);
     }
