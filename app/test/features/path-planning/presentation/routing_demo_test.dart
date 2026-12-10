@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wwu_maps_app/features/campus/domain/models/campus_building.dart';
 import 'package:wwu_maps_app/features/map/data/asset_floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
@@ -13,10 +15,10 @@ import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart
 import 'package:wwu_maps_app/features/path-planning/domain/path_finder.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_cubit.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_state.dart';
-import 'package:wwu_maps_app/features/path-planning/presentation/demo_route.dart';
 import 'package:wwu_maps_app/features/search/data/floor_plan_room_repository.dart';
 import 'package:wwu_maps_app/main.dart';
 
+import '../../../helpers/demo_route.dart';
 import '../../../mocks/mock_campus_repository.dart';
 import '../../../mocks/mock_location_repository.dart';
 import '../../../mocks/mock_walking_route_repository.dart';
@@ -39,6 +41,35 @@ void main() {
     };
     route = chooseDemoRoute(repository.nodes, roomIds: namedRooms)!;
     roomName = repository.preparedFloorPlan!.spaces[route.endId]!.unit.name!;
+  });
+
+  /// A campus entrance placed exactly on the indoor graph node [nodeId].
+  BuildingEntrance entranceAt(String nodeId, {String id = 'KRH-E1'}) {
+    final node = repository.nodes[nodeId]!;
+    return BuildingEntrance(
+      id: id,
+      name: 'Entrance $id',
+      buildingCode: 'KRH',
+      floor: node.floorLevel,
+      point: node.location,
+    );
+  }
+
+  /// East of Kretschmar Hall, outside its outline.
+  final outside = userLocation(46.0466, -118.3888);
+
+  Future<void> search(WidgetTester tester, String room) async {
+    await tester.enterText(find.byType(SearchBar), room);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+  }
+
+  test('the nearest entrance node is found from a campus entrance point', () {
+    final cubit = PathPlanningCubit(repository);
+    final point = repository.nodes[route.startId]!.location;
+    expect(cubit.nearestEntranceNodeId(point, floorLevel: 1), route.startId);
+    // The first-floor plan has no second-floor doors, so any floor is used.
+    expect(cubit.nearestEntranceNodeId(point, floorLevel: 2), route.startId);
   });
 
   test('picks a real exterior entrance with a reachable named room', () {
@@ -113,24 +144,24 @@ void main() {
                 visited.contains(entry.key),
           );
       final floors = _BuildingFloorPlans(plans);
+      final locations = MockLocationRepository();
+      final entrance = entranceAt(route.startId);
       await tester.pumpWidget(
         MainApp(
-          locationRepository: MockLocationRepository(),
+          locationRepository: locations,
           roomRepository: FloorPlanRoomRepository(floors),
           floorPlanRepository: floors,
           pathPlanningRepository: building,
-          initialRoute: route,
-          campusRepository: MockCampusRepository([]),
-          walkingRouteRepository: MockWalkingRouteRepository(),
+          campusRepository: MockCampusRepository([entrance]),
+          walkingRouteRepository: MockWalkingRouteRepository({
+            entrance.point: 40,
+          }),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(SearchBar),
-        destination.value.unit.name!,
-      );
-      await tester.testTextInput.receiveAction(TextInputAction.search);
+      locations.emitLocation(outside);
       await tester.pumpAndSettle();
+      await search(tester, destination.value.unit.name!);
       final state = tester
           .element(find.byType(MapPage))
           .read<PathPlanningCubit>()
@@ -152,42 +183,55 @@ void main() {
   );
 
   testWidgets(
-    'draws a real entrance route and routes searches using room metadata',
+    'starts with no route, then starts searched routes at the entrance '
+    'the outdoor route picks',
     (tester) async {
       final floorPlans = _DemoFloorPlans(
         repository.preparedFloorPlan!.floorPlan,
       );
+      final locations = MockLocationRepository();
+      final closest = entranceAt(route.startId);
+      final fartherNodeId = repository.nodes.values
+          .firstWhere(
+            (node) =>
+                node.type == NodeType.entranceExit &&
+                node.neighbors.isNotEmpty &&
+                node.id != route.startId,
+          )
+          .id;
+      final farther = entranceAt(fartherNodeId, id: 'KRH-E2');
       await tester.pumpWidget(
         MainApp(
-          locationRepository: MockLocationRepository(),
+          locationRepository: locations,
           roomRepository: FloorPlanRoomRepository(
             floorPlans,
             levels: const [1, 2],
           ),
           floorPlanRepository: floorPlans,
           pathPlanningRepository: repository,
-          initialRoute: route,
-          campusRepository: MockCampusRepository([]),
-          walkingRouteRepository: MockWalkingRouteRepository(),
+          campusRepository: MockCampusRepository([farther, closest]),
+          walkingRouteRepository: MockWalkingRouteRepository({
+            closest.point: 40,
+            farther.point: 200,
+          }),
         ),
       );
       await tester.pumpAndSettle();
       final cubit = tester
           .element(find.byType(MapPage))
           .read<PathPlanningCubit>();
-      expect(cubit.startNode!.type, NodeType.entranceExit);
-      expect(
-        find.byKey(const ValueKey('floor-plan-KRH-CSP-1')),
-        findsOneWidget,
-      );
+      expect(cubit.state, isA<PathPlanningIdle>());
       expect(
         find.byKey(const ValueKey('proposed-path-KRH-CSP-1')),
-        findsOneWidget,
+        findsNothing,
       );
 
-      await tester.enterText(find.byType(SearchBar), roomName);
-      await tester.testTextInput.receiveAction(TextInputAction.search);
+      locations.emitLocation(outside);
       await tester.pumpAndSettle();
+      // A location alone draws no indoor path.
+      expect(cubit.state, isA<PathPlanningIdle>());
+
+      await search(tester, roomName);
       expect(cubit.state, isA<PathPlanningResult>());
       final result = (cubit.state as PathPlanningResult).result;
       expect(result.nodeIds.first, route.startId);
@@ -197,9 +241,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.enterText(find.byType(SearchBar), '214');
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await tester.pumpAndSettle();
+      await search(tester, '214');
       expect(cubit.state, isA<PathPlanningNotFound>());
       expect(
         find.byKey(const ValueKey('floor-plan-KRH-CSP-2')),
@@ -218,6 +260,124 @@ void main() {
     },
   );
 
+  testWidgets(
+    'when the walking-route service fails, starts at the straight-line '
+    'closest entrance',
+    (tester) async {
+      final floorPlans = _DemoFloorPlans(
+        repository.preparedFloorPlan!.floorPlan,
+      );
+      final locations = MockLocationRepository();
+      final entrance = entranceAt(route.startId);
+      // A far-off entrance the user is clearly not closest to.
+      final faraway = BuildingEntrance(
+        id: 'KRH-E9',
+        name: 'Far entrance',
+        buildingCode: 'KRH',
+        floor: 1,
+        point: LatLng(outside.point.latitude + 0.01, outside.point.longitude),
+      );
+      await tester.pumpWidget(
+        MainApp(
+          locationRepository: locations,
+          roomRepository: FloorPlanRoomRepository(floorPlans),
+          floorPlanRepository: floorPlans,
+          pathPlanningRepository: repository,
+          campusRepository: MockCampusRepository([faraway, entrance]),
+          // No distances: every walking-route request fails.
+          walkingRouteRepository: MockWalkingRouteRepository(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      locations.emitLocation(outside);
+      await tester.pumpAndSettle();
+
+      await search(tester, roomName);
+      final state = tester
+          .element(find.byType(MapPage))
+          .read<PathPlanningCubit>()
+          .state;
+      expect(state, isA<PathPlanningResult>());
+      final result = (state as PathPlanningResult).result;
+      expect(result.nodeIds.first, route.startId);
+      expect(result.nodeIds.last, route.endId);
+    },
+  );
+
+  testWidgets('without a location, a search draws no path and says why', (
+    tester,
+  ) async {
+    final floorPlans = _DemoFloorPlans(repository.preparedFloorPlan!.floorPlan);
+    await tester.pumpWidget(
+      MainApp(
+        locationRepository: MockLocationRepository(),
+        roomRepository: FloorPlanRoomRepository(floorPlans),
+        floorPlanRepository: floorPlans,
+        pathPlanningRepository: repository,
+        campusRepository: MockCampusRepository([entranceAt(route.startId)]),
+        walkingRouteRepository: MockWalkingRouteRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await search(tester, roomName);
+    final cubit = tester
+        .element(find.byType(MapPage))
+        .read<PathPlanningCubit>();
+    expect(cubit.state, isA<PathPlanningIdle>());
+    expect(
+      find.text(
+        'Your location is needed to find the closest entrance to start from.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'choosing "Outside" in the starting prompt starts at the closest entrance',
+    (tester) async {
+      final floorPlans = _DemoFloorPlans(
+        repository.preparedFloorPlan!.floorPlan,
+      );
+      final locations = MockLocationRepository();
+      final entrance = entranceAt(route.startId);
+      await tester.pumpWidget(
+        MainApp(
+          locationRepository: locations,
+          roomRepository: FloorPlanRoomRepository(floorPlans),
+          floorPlanRepository: floorPlans,
+          pathPlanningRepository: repository,
+          campusRepository: MockCampusRepository([entrance]),
+          walkingRouteRepository: MockWalkingRouteRepository({
+            entrance.point: 40,
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // GPS places the user inside the building.
+      final roomCenter = repository.nodes[route.endId]!.location;
+      locations.emitLocation(
+        userLocation(roomCenter.latitude, roomCenter.longitude),
+      );
+      await tester.pumpAndSettle();
+
+      await search(tester, roomName);
+      expect(find.text('Where are you starting from?'), findsOneWidget);
+      await tester.tap(find.text('Outside, but GPS is just buggy'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      final state = tester
+          .element(find.byType(MapPage))
+          .read<PathPlanningCubit>()
+          .state;
+      expect(state, isA<PathPlanningResult>());
+      final result = (state as PathPlanningResult).result;
+      expect(result.nodeIds.first, route.startId);
+      expect(result.nodeIds.last, route.endId);
+    },
+  );
+
   testWidgets('the indoor starting-room prompt uses generated graph IDs', (
     tester,
   ) async {
@@ -229,7 +389,6 @@ void main() {
         roomRepository: FloorPlanRoomRepository(floorPlans),
         floorPlanRepository: floorPlans,
         pathPlanningRepository: repository,
-        initialRoute: route,
         campusRepository: MockCampusRepository([]),
         walkingRouteRepository: MockWalkingRouteRepository(),
       ),

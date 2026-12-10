@@ -1,7 +1,7 @@
 import 'package:wwu_maps_app/features/path-planning/domain/models/graph_node.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart';
 
-/// Fixed preview endpoints, independent of the phone's current position.
+/// A reachable entrance-to-room pair, used by tests that need a real route.
 typedef DemoRoute = ({String startId, String endId});
 
 /// Prefer an exterior entrance with a reachable room. Fall back to room-to-room.
