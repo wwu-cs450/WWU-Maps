@@ -9,7 +9,8 @@ import 'package:wwu_maps_app/features/map/presentation/proposed_path_layer.dart'
 import 'package:wwu_maps_app/features/path-planning/data/predefined_path_planning_repository.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/path_finder.dart';
-import 'package:wwu_maps_app/features/path-planning/presentation/demo_route.dart';
+
+import '../../../helpers/demo_route.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

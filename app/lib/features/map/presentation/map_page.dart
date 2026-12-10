@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wwu_maps_app/features/campus/domain/models/campus_building.dart';
 import 'package:wwu_maps_app/features/location/domain/models/user_location.dart';
 import 'package:wwu_maps_app/features/location/presentation/cubit/location_cubit.dart';
 import 'package:wwu_maps_app/features/location/presentation/cubit/location_state.dart';
@@ -98,7 +99,6 @@ class _MapPageState extends State<MapPage> {
   @override
   void initState() {
     super.initState();
-    _level = context.read<PathPlanningCubit>().startNode?.floorLevel ?? _level;
     unawaited(_loadLevels());
     unawaited(_loadFloorPlan(_level));
     // In case a location arrived before this page subscribed to updates.
@@ -274,6 +274,59 @@ class _MapPageState extends State<MapPage> {
     return nearest;
   }
 
+  /// How long a search waits for an in-flight outdoor route before giving up.
+  static const _outdoorRouteWait = Duration(seconds: 10);
+
+  /// The entrance the outdoor route to the user ends at, waiting for a route
+  /// that is still being calculated. Null without a location or a route.
+  Future<BuildingEntrance?> _closestOutdoorEntrance() async {
+    final outdoor = context.read<OutdoorRouteCubit>();
+    var state = outdoor.state;
+    if (state is OutdoorRouteLoading) {
+      try {
+        state = await outdoor.stream
+            .firstWhere((next) => next is! OutdoorRouteLoading)
+            .timeout(_outdoorRouteWait);
+      } on TimeoutException {
+        return null;
+      } on StateError {
+        // The cubit closed before a route arrived.
+        return null;
+      }
+    }
+    return switch (state) {
+      OutdoorRouteFound(:final best) => best.entrance,
+      // The walking-route service failed but the user's position is known:
+      // use the entrance closest in a straight line instead.
+      OutdoorRouteFailure(:final origin, :final entrances) =>
+        _straightLineClosest(origin, entrances),
+      _ => null,
+    };
+  }
+
+  static BuildingEntrance? _straightLineClosest(
+    LatLng origin,
+    List<BuildingEntrance> entrances,
+  ) {
+    const distance = Distance();
+    BuildingEntrance? closest;
+    var closestMeters = double.infinity;
+    for (final entrance in entrances) {
+      final meters = distance(origin, entrance.point);
+      if (meters < closestMeters) {
+        closestMeters = meters;
+        closest = entrance;
+      }
+    }
+    return closest;
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _startNavigation(RoomLocation room) async {
     final pathPlanning = context.read<PathPlanningCubit>();
     pathPlanning.clear();
@@ -282,7 +335,9 @@ class _MapPageState extends State<MapPage> {
     _indoorStartChoiceMade = false;
     _outdoorNavigationActive = true;
 
-    var startId = pathPlanning.startNodeId;
+    String? startId;
+    // Everyone starts outside unless they pick a starting room below.
+    var startsOutside = true;
     final locationState = context.read<LocationCubit>().state;
     // Keep the starting floor while highlighting switches to the destination.
     final plan = _floorPlan;
@@ -309,7 +364,7 @@ class _MapPageState extends State<MapPage> {
           _indoorStartChoiceMade = true;
           _outdoorNavigationActive = false;
           context.read<OutdoorRouteCubit>().clear();
-
+          startsOutside = false;
           final startRoom = await context.read<RoomRepository>().findRoom(
             RoomQuery(roomNumber: choice.roomNumber),
           );
@@ -329,6 +384,26 @@ class _MapPageState extends State<MapPage> {
           pathPlanning.setStartNodeId(startId);
         }
       }
+    }
+
+    if (startsOutside) {
+      // Start indoors where the outdoor route ends: the entrance closest to
+      // the user.
+      final entrance = await _closestOutdoorEntrance();
+      if (!mounted) {
+        return;
+      }
+      if (entrance == null) {
+        _showMessage(
+          'Your location is needed to find the closest entrance to start from.',
+        );
+        return;
+      }
+      startId = pathPlanning.nearestEntranceNodeId(
+        entrance.point,
+        floorLevel: entrance.floor,
+      );
+      pathPlanning.setStartNodeId(startId);
     }
 
     final endId = pathPlanning.nodeIdForRoom(
@@ -369,10 +444,9 @@ class _MapPageState extends State<MapPage> {
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (pathPlanning.state is PathPlanningNotFound) {
-      const message =
-          'No route is available from this starting point to this room.';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      _showMessage(
+        'No route is available from this starting point to this room.',
+      );
     }
   }
 
