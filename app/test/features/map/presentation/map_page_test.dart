@@ -287,6 +287,39 @@ void main() {
 
       expect(find.text('Where are you starting from?'), findsNothing);
     });
+
+    testWidgets('asks for starting location within GPS error of building', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      repository.emitLocation(
+        userLocation(46.0459, -118.3902, accuracyMeters: 30),
+      );
+      await pumpLocationUpdate(tester);
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pump();
+
+      expect(find.text('Where are you starting from?'), findsOneWidget);
+    });
+
+    testWidgets(
+      'does not ask for starting location beyond GPS error of building',
+      (tester) async {
+        await pumpApp(tester);
+        repository.emitLocation(
+          userLocation(46.0458, -118.3902, accuracyMeters: 8),
+        );
+        await pumpLocationUpdate(tester);
+
+        await tester.enterText(find.byType(SearchBar), '101');
+        await tester.tap(find.byTooltip('Search'));
+        await tester.pump();
+
+        expect(find.text('Where are you starting from?'), findsNothing);
+      },
+    );
   });
 
   testWidgets('draws the KRH-CSP floor 3 plan', (tester) async {

@@ -292,7 +292,11 @@ class _MapPageState extends State<MapPage> {
     _showRoom(room);
     if (plan != null && locationState is LocationTracking) {
       final location = locationState.location;
-      if (BuildingPolygonGeometry.containsPoint(location.point, plan.outline)) {
+      if (BuildingPolygonGeometry.withinDistance(
+        location.point,
+        plan.outline,
+        location.accuracyMeters,
+      )) {
         final choice = await showDialog<StartingLocationChoice>(
           context: context,
           barrierDismissible: false,

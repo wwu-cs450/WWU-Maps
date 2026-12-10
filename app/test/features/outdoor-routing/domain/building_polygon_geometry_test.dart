@@ -60,4 +60,17 @@ void main() {
       expect(start.longitude < -118.3910 || end.longitude > -118.3890, isTrue);
     }
   });
+
+  test('uses GPS accuracy to detect overlap with a building polygon', () {
+    const justOutside = LatLng(46.0448, -118.3900);
+
+    expect(
+      BuildingPolygonGeometry.withinDistance(justOutside, polygon, 30),
+      isTrue,
+    );
+    expect(
+      BuildingPolygonGeometry.withinDistance(justOutside, polygon, 10),
+      isFalse,
+    );
+  });
 }
