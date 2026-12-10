@@ -382,6 +382,20 @@ class _MapPageState extends State<MapPage> {
         _searchedRoom == null) {
       return;
     }
+    _updateIndoorRouteFromOutdoor(outdoor);
+  }
+
+  void _selectBestIndoorEntrance(OutdoorRouteFound outdoor) {
+    if (_searchedRoom == null) {
+      return;
+    }
+    _updateIndoorRouteFromOutdoor(outdoor);
+  }
+
+  void _updateIndoorRouteFromOutdoor(OutdoorRouteFound outdoor) {
+    if (_searchedRoom == null) {
+      return;
+    }
 
     final room = _searchedRoom!;
     final pathPlanning = context.read<PathPlanningCubit>();
@@ -395,7 +409,6 @@ class _MapPageState extends State<MapPage> {
     }
 
     final pathFinder = PathFinder(pathPlanning.nodes);
-    EntranceRoute? best;
     String? bestStartId;
     var bestTotal = double.infinity;
 
@@ -435,85 +448,18 @@ class _MapPageState extends State<MapPage> {
       final total = candidate.route.distanceMeters + indoor.totalDistance;
       if (total < bestTotal) {
         bestTotal = total;
-        best = candidate;
         bestStartId = indoorEntrance.id;
       }
     }
 
-    if (best == null || bestStartId == null) {
+    if (bestStartId == null) {
       return;
     }
 
+    // A changed outdoor route can select a different entrance, so replace the
+    // indoor start and recompute the path for every new route result.
     pathPlanning.setStartNodeId(bestStartId);
     pathPlanning.showShortestPath(bestStartId, endId);
-  }
-
-  void _selectBestIndoorEntrance(OutdoorRouteFound outdoor) {
-    if (_searchedRoom == null) {
-      return;
-    }
-    _selectCombinedRouteFrom(outdoor);
-  }
-
-  void _selectCombinedRouteFrom(OutdoorRouteFound outdoor) {
-    if (_searchedRoom == null) {
-      return;
-    }
-
-    final room = _searchedRoom!;
-    final pathPlanning = context.read<PathPlanningCubit>();
-    final endId = pathPlanning.nodeIdForRoom(
-      building: room.building,
-      floorLevel: room.level,
-      roomName: room.name,
-    );
-    if (endId == null) {
-      return;
-    }
-
-    final pathFinder = PathFinder(pathPlanning.nodes);
-    String? bestStartId;
-    var bestTotal = double.infinity;
-
-    for (final candidate
-        in outdoor.routes.isEmpty ? [outdoor.best] : outdoor.routes) {
-      GraphNode? indoorEntrance;
-      var nearestMeters = double.infinity;
-      const geodesic = Distance();
-      for (final node in pathPlanning.nodes.values) {
-        if (node.type == NodeType.entranceExit &&
-            node.buildingName == room.building &&
-            node.floorLevel == candidate.entrance.floor) {
-          final meters = geodesic.as(
-            LengthUnit.Meter,
-            candidate.entrance.point,
-            node.location,
-          );
-          if (meters < nearestMeters) {
-            nearestMeters = meters;
-            indoorEntrance = node;
-          }
-        }
-      }
-      if (indoorEntrance == null) {
-        continue;
-      }
-
-      final indoor = pathFinder.findShortestPath(indoorEntrance.id, endId);
-      if (!indoor.found) {
-        continue;
-      }
-      final total = candidate.route.distanceMeters + indoor.totalDistance;
-      if (total < bestTotal) {
-        bestTotal = total;
-        bestStartId = indoorEntrance.id;
-      }
-    }
-
-    if (bestStartId != null) {
-      pathPlanning.setStartNodeId(bestStartId);
-      pathPlanning.showShortestPath(bestStartId, endId);
-    }
   }
 
   @override
