@@ -274,25 +274,33 @@ class _MapPageState extends State<MapPage> {
     return nearest;
   }
 
-  /// How long a search waits for an in-flight outdoor route before giving up.
+  /// How long a search waits for an outdoor route before giving up.
   static const _outdoorRouteWait = Duration(seconds: 10);
 
-  /// The entrance the outdoor route to the user ends at, waiting for a route
-  /// that is still being calculated. Null without a location or a route.
+  /// Requests an outdoor route to the searched building and returns the
+  /// entrance it ends at. Null without a location or a route.
   Future<BuildingEntrance?> _closestOutdoorEntrance() async {
-    final outdoor = context.read<OutdoorRouteCubit>();
-    var state = outdoor.state;
-    if (state is OutdoorRouteLoading) {
-      try {
-        state = await outdoor.stream
-            .firstWhere((next) => next is! OutdoorRouteLoading)
-            .timeout(_outdoorRouteWait);
-      } on TimeoutException {
-        return null;
-      } on StateError {
-        // The cubit closed before a route arrived.
-        return null;
-      }
+    final location = context.read<LocationCubit>().state;
+    if (location is! LocationTracking) {
+      return null;
+    }
+    final OutdoorRouteState state;
+    try {
+      // Listen before requesting, so the result can't be missed.
+      final settled = context
+          .read<OutdoorRouteCubit>()
+          .stream
+          .firstWhere(
+            (next) => next is OutdoorRouteFound || next is OutdoorRouteFailure,
+          )
+          .timeout(_outdoorRouteWait);
+      _routeFrom(location);
+      state = await settled;
+    } on TimeoutException {
+      return null;
+    } on StateError {
+      // The cubit closed before a route arrived.
+      return null;
     }
     return switch (state) {
       OutdoorRouteFound(:final best) => best.entrance,
@@ -333,7 +341,7 @@ class _MapPageState extends State<MapPage> {
     context.read<OutdoorRouteCubit>().clear();
 
     _indoorStartChoiceMade = false;
-    _outdoorNavigationActive = true;
+    _outdoorNavigationActive = false;
 
     String? startId;
     // Everyone starts outside unless they pick a starting room below.
@@ -362,8 +370,6 @@ class _MapPageState extends State<MapPage> {
         }
         if (choice is RoomStartingLocation) {
           _indoorStartChoiceMade = true;
-          _outdoorNavigationActive = false;
-          context.read<OutdoorRouteCubit>().clear();
           startsOutside = false;
           final startRoom = await context.read<RoomRepository>().findRoom(
             RoomQuery(roomNumber: choice.roomNumber),
@@ -389,8 +395,10 @@ class _MapPageState extends State<MapPage> {
     if (startsOutside) {
       // Start indoors where the outdoor route ends: the entrance closest to
       // the user.
+      _outdoorNavigationActive = true;
       final entrance = await _closestOutdoorEntrance();
-      if (!mounted) {
+      // Stop if the search was cleared or replaced during the wait.
+      if (!mounted || !identical(_searchedRoom, room)) {
         return;
       }
       if (entrance == null) {
@@ -422,13 +430,16 @@ class _MapPageState extends State<MapPage> {
         );
       }
     } else if (endId != null) {
-      // Preserve a valid demo/fallback route until outdoor candidates arrive.
+      // Fall back to the closest entrance if no candidate below works out.
       if (startId != null) {
         pathPlanning.showShortestPath(startId, endId);
       }
-      // The combined route listener replaces this with the shortest entrance
-      // once all outdoor and indoor candidates have been evaluated.
-      _routeFrom(locationState);
+      // Prefer the entrance with the shortest outdoor and indoor total. The
+      // combined route listener keeps this current as the user moves.
+      final outdoor = context.read<OutdoorRouteCubit>().state;
+      if (outdoor is OutdoorRouteFound) {
+        _selectCombinedRoute(outdoor);
+      }
     } else {
       pathPlanning.showShortestPath(startId ?? '', '');
       ScaffoldMessenger.of(context).hideCurrentSnackBar();

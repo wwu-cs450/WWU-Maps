@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -61,6 +62,13 @@ void main() {
   Future<void> search(WidgetTester tester, String room) async {
     await tester.enterText(find.byType(SearchBar), room);
     await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pickFloor(WidgetTester tester, int level) async {
+    await tester.tap(find.byTooltip('Change floor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('floor-option-$level')));
     await tester.pumpAndSettle();
   }
 
@@ -236,6 +244,8 @@ void main() {
       final result = (cubit.state as PathPlanningResult).result;
       expect(result.nodeIds.first, route.startId);
       expect(result.nodeIds.last, route.endId);
+      // Searching doesn't change the floor being viewed.
+      await pickFloor(tester, 1);
       expect(
         find.byKey(const ValueKey('proposed-path-KRH-CSP-1')),
         findsOneWidget,
@@ -244,18 +254,19 @@ void main() {
       await search(tester, '214');
       expect(cubit.state, isA<PathPlanningNotFound>());
       expect(
+        find.text(
+          'No route is available from this starting point to this room.',
+        ),
+        findsOneWidget,
+      );
+      await pickFloor(tester, 2);
+      expect(
         find.byKey(const ValueKey('floor-plan-KRH-CSP-2')),
         findsOneWidget,
       );
       expect(
         find.byKey(const ValueKey('proposed-path-KRH-CSP-2')),
         findsNothing,
-      );
-      expect(
-        find.text(
-          'No route is available from this starting point to this room.',
-        ),
-        findsOneWidget,
       );
     },
   );
@@ -303,6 +314,53 @@ void main() {
       expect(result.nodeIds.last, route.endId);
     },
   );
+
+  testWidgets('a search replaced while its route loads draws no path', (
+    tester,
+  ) async {
+    final floorPlans = _DemoFloorPlans(repository.preparedFloorPlan!.floorPlan);
+    final locations = MockLocationRepository();
+    final entrance = entranceAt(route.startId);
+    final walkingRoutes = MockWalkingRouteRepository()
+      ..gate = Completer<void>();
+    await tester.pumpWidget(
+      MainApp(
+        locationRepository: locations,
+        roomRepository: FloorPlanRoomRepository(floorPlans),
+        floorPlanRepository: floorPlans,
+        pathPlanningRepository: repository,
+        campusRepository: MockCampusRepository([entrance]),
+        walkingRouteRepository: walkingRoutes,
+      ),
+    );
+    await tester.pumpAndSettle();
+    locations.emitLocation(outside);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(SearchBar), roomName);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+    expect(walkingRoutes.requests, hasLength(1));
+
+    await tester.enterText(find.byType(SearchBar), 'not a room');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    walkingRoutes.gate!.complete();
+    // Past how long a search waits for its outdoor route.
+    await tester.pump(const Duration(seconds: 11));
+
+    final cubit = tester
+        .element(find.byType(MapPage))
+        .read<PathPlanningCubit>();
+    expect(cubit.state, isA<PathPlanningIdle>());
+    expect(
+      find.text(
+        'Your location is needed to find the closest entrance to start from.',
+      ),
+      findsNothing,
+    );
+  });
 
   testWidgets('without a location, a search draws no path and says why', (
     tester,
