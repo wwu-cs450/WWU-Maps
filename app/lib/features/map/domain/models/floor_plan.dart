@@ -13,6 +13,7 @@ class FloorPlan extends Equatable {
     required this.outline,
     this.units = const [],
     this.doors = const [],
+    this.nonRoutableDoors = const {},
     this.hallwayPaths = const [],
   });
 
@@ -31,6 +32,10 @@ class FloorPlan extends Equatable {
   /// Door openings in the unit walls.
   final List<FloorSegment> doors;
 
+  /// Physical doors drawn as gaps, but excluded from the walking graph.
+  /// Doors without an access restriction remain routable by default.
+  final Set<FloorSegment> nonRoutableDoors;
+
   /// Explicit hallway centerlines. Vertices define bends and branch junctions.
   final List<List<LatLng>> hallwayPaths;
 
@@ -41,6 +46,7 @@ class FloorPlan extends Equatable {
     outline,
     units,
     doors,
+    nonRoutableDoors,
     hallwayPaths,
   ];
 }

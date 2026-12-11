@@ -47,6 +47,27 @@ void main() {
       expect(plan.doors, [(const LatLng(0, 0), const LatLng(0, 0.5))]);
     });
 
+    test(
+      'keeps restricted door geometry and reads its routing restriction',
+      () {
+        final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
+          collection([
+            level,
+            feature(
+              '{"feature_type":"opening","category":"door","routable":false}',
+              '{"type":"LineString","coordinates":[[0,0],[0.5,0]]}',
+            ),
+            feature(
+              '{"feature_type":"opening","category":"door"}',
+              '{"type":"LineString","coordinates":[[0.5,0],[1,0]]}',
+            ),
+          ]),
+        );
+        expect(plan.doors, hasLength(2));
+        expect(plan.nonRoutableDoors, {plan.doors.first});
+      },
+    );
+
     test('reads IMDF subcategories as their parent type', () {
       final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
         collection([

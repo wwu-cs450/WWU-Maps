@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:wwu_maps_app/features/map/data/asset_floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
+import 'package:wwu_maps_app/features/map/presentation/floor_plan_layer.dart';
 import 'package:wwu_maps_app/features/path-planning/data/floor_plan_geometry.dart';
 import 'package:wwu_maps_app/features/path-planning/data/floor_plan_preparer.dart';
 import 'package:wwu_maps_app/features/path-planning/data/predefined_path_planning_repository.dart';
@@ -43,6 +44,39 @@ void main() {
         expect(repository.blockedDoorConnections, isEmpty);
       },
     );
+
+    test('a restricted door stays drawn but cannot connect rooms', () {
+      final floor = _floor([left, right], [door], nonRoutableDoors: {door});
+      final repository = PredefinedPathPlanningRepository.fromFloorPlan(floor);
+      final ids = repository.preparedFloorPlan!.spaces.keys.toList();
+      expect(floor.doors, contains(door));
+      expect(
+        FloorPlanLayer.wallSegments(left.outline, floor.doors).length,
+        greaterThan(FloorPlanLayer.wallSegments(left.outline, const []).length),
+      );
+      expect(repository.preparedFloorPlan!.doors, isEmpty);
+      expect(repository.nodes, isNot(contains('TEST:1:door:0')));
+      expect(
+        PathFinder(repository.nodes)
+            .findShortestPath(ids.first, ids.last)
+            .found,
+        isFalse,
+      );
+    });
+
+    test('a restricted exterior door cannot become a starting entrance', () {
+      final exterior = (_point(0, 4), _point(0, 6));
+      final repository = PredefinedPathPlanningRepository.fromFloorPlan(
+        _floor([left], [exterior], nonRoutableDoors: {exterior}),
+      );
+      expect(
+        repository.nodes.values.where(
+          (node) => node.type == NodeType.entranceExit,
+        ),
+        isEmpty,
+      );
+      expect(repository.unconnectedHallwayDoorIds, isEmpty);
+    });
 
     test('a restroom connects through its door as a room', () {
       final repository = PredefinedPathPlanningRepository.fromFloorPlan(
@@ -335,7 +369,7 @@ void main() {
   });
 
   for (final level in [1, 2, 3]) {
-    test('prepares all spaces and doors in bundled floor $level', () {
+    test('prepares all spaces and routable doors in bundled floor $level', () {
       final source = File('assets/maps/KRH-CSP/KRH-CSP_Floor$level.geojson')
           .readAsStringSync();
       final floor = AssetFloorPlanRepository.parseFloorPlanGeoJson(source);
@@ -347,10 +381,13 @@ void main() {
         repository.nodes.values
             .where((node) => node.type != NodeType.hallway)
             .length,
-        floor.units.length + floor.doors.length,
+        floor.units.length + floor.doors.length - floor.nonRoutableDoors.length,
       );
       expect(result.spaces.length, floor.units.length);
-      expect(result.doors.length, floor.doors.length);
+      expect(
+        result.doors.length,
+        floor.doors.length - floor.nonRoutableDoors.length,
+      );
       for (final entry in result.doors.entries) {
         expect(entry.value.spaceIds.length, lessThanOrEqualTo(2));
         for (final spaceId in entry.value.spaceIds) {
@@ -390,10 +427,15 @@ FloorUnit _room(double west, double east) => FloorUnit(
   ],
 );
 
-FloorPlan _floor(List<FloorUnit> units, List<FloorSegment> doors) => FloorPlan(
+FloorPlan _floor(
+  List<FloorUnit> units,
+  List<FloorSegment> doors, {
+  Set<FloorSegment> nonRoutableDoors = const {},
+}) => FloorPlan(
   building: 'TEST',
   level: 1,
   outline: [_point(0, 0), _point(20, 0), _point(20, 10), _point(0, 10)],
   units: units,
   doors: doors,
+  nonRoutableDoors: nonRoutableDoors,
 );

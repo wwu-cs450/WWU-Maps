@@ -56,6 +56,7 @@ Decisions behind the format:
 
 - **Corridor fill comes from empty floor space.** Any part of the `level` polygon that no `unit` covers is drawn as corridor. Routing uses separate `path` features with `category: hallway`; their vertices define bends, and doors attach perpendicularly to these lines.
 - **Doors are lines on top of walls, not holes in polygons.** A door is a two-point line lying exactly on a unit's edge or the level's edge. The app cuts the wall where a door lies on it, so rooms stay simple closed polygons.
+- **Restricted doors stay visible.** Set an opening's `routable` property to the boolean `false` to keep its wall gap while excluding it from routing, including exterior starting points. Omit the property for ordinary doors. Windows must not be categorized as `door`, since that creates a walkable opening.
 - **Stairs are only an outline of the stairwell.** The app works out where to draw the steps (see below).
 - **Only the outer ring of a polygon is read.** Holes are ignored.
 - **Unknown values are skipped.** A unit with an unknown `category`, or a feature with an unknown `feature_type`, is left out without an error. A file with no `level` feature fails to load.
