@@ -11,6 +11,8 @@ import 'package:wwu_maps_app/features/map/domain/floor_plan_repository.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_plan.dart';
 import 'package:wwu_maps_app/features/map/domain/models/floor_unit.dart';
 import 'package:wwu_maps_app/features/map/presentation/map_page.dart';
+import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_cubit.dart';
+import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_state.dart';
 import 'package:wwu_maps_app/features/path-planning/data/predefined_path_planning_repository.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart';
 import 'package:wwu_maps_app/features/path-planning/domain/path_finder.dart';
@@ -268,6 +270,66 @@ void main() {
         find.byKey(const ValueKey('proposed-path-KRH-CSP-2')),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'the outdoor route ends at the entrance the indoor route starts at',
+    (tester) async {
+      final floorPlans = _DemoFloorPlans(
+        repository.preparedFloorPlan!.floorPlan,
+      );
+      final locations = MockLocationRepository();
+      double indoorMeters(String nodeId) =>
+          PathFinder(repository.nodes)
+              .findShortestPath(nodeId, route.endId)
+              .totalDistance;
+      final doors = [
+        for (final node in repository.nodes.values)
+          if (node.type == NodeType.entranceExit &&
+              PathFinder(repository.nodes)
+                  .findShortestPath(node.id, route.endId)
+                  .found)
+            node.id,
+      ]..sort((a, b) => indoorMeters(a).compareTo(indoorMeters(b)));
+      final bestOverall = entranceAt(doors.first);
+      final closestOutside = entranceAt(doors.last, id: 'KRH-E2');
+      final indoorSaving = indoorMeters(doors.last) - indoorMeters(doors.first);
+      expect(indoorSaving, greaterThan(1));
+
+      await tester.pumpWidget(
+        MainApp(
+          locationRepository: locations,
+          roomRepository: FloorPlanRoomRepository(floorPlans),
+          floorPlanRepository: floorPlans,
+          pathPlanningRepository: repository,
+          campusRepository: MockCampusRepository([closestOutside, bestOverall]),
+          // The shorter walk outside loses to the longer walk inside.
+          walkingRouteRepository: MockWalkingRouteRepository({
+            closestOutside.point: 40,
+            bestOverall.point: 40 + indoorSaving / 2,
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      locations.emitLocation(outside);
+      await tester.pumpAndSettle();
+      await search(tester, roomName);
+
+      final page = tester.element(find.byType(MapPage));
+      final outdoor = page.read<OutdoorRouteCubit>().state;
+      final indoor = page.read<PathPlanningCubit>().state;
+      expect((outdoor as OutdoorRouteFound).best.entrance, bestOverall);
+      expect((indoor as PathPlanningResult).result.nodeIds.first, doors.first);
+
+      // Arriving keeps the same starting door.
+      locations.emitLocation(
+        userLocation(bestOverall.point.latitude, bestOverall.point.longitude),
+      );
+      await tester.pumpAndSettle();
+      expect(page.read<OutdoorRouteCubit>().state, isA<OutdoorRouteIdle>());
+      final arrived = page.read<PathPlanningCubit>().state;
+      expect((arrived as PathPlanningResult).result.nodeIds.first, doors.first);
     },
   );
 

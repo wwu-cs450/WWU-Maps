@@ -9,43 +9,43 @@
           "id": "KRH-E1",
           "name": "Parking lot entrance",
           "floor": 1,
-          "lat": 46.04602,
-          "lng": -118.39004
+          "lat": 46.0460233,
+          "lng": -118.3900188
         },
         {
           "id": "KRH-E2",
           "name": "Bowers side entrance",
           "floor": 2,
-          "lat": 46.04616,
-          "lng": -118.39032
+          "lat": 46.0461485,
+          "lng": -118.3902688
         },
         {
           "id": "KRH-E3",
           "name": "East side entrance",
           "floor": 1,
-          "lat": 46.04619,
-          "lng": -118.38996
+          "lat": 46.0461971,
+          "lng": -118.3899485
         },
         {
           "id": "KRH-E4",
           "name": "Grand staircase entrance (engineering)",
           "floor": 2,
-          "lat": 46.04617,
-          "lng": -118.39014
+          "lat": 46.046199,
+          "lng": -118.3901044
         },
         {
           "id": "KRH-E5",
           "name": "Church side entrance",
           "floor": 2,
-          "lat": 46.04607,
-          "lng": -118.39104
+          "lat": 46.0460664,
+          "lng": -118.3910246
         },
         {
           "id": "KRH-E6",
           "name": "Lab side entrance",
-          "floor": 2,
-          "lat": 46.04642,
-          "lng": -118.38983
+          "floor": 1,
+          "lat": 46.0464195,
+          "lng": -118.3898301
         }
       ],
       "rooms": []

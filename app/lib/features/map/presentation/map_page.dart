@@ -28,9 +28,6 @@ import 'package:wwu_maps_app/features/outdoor-routing/domain/building_polygon_ge
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_cubit.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_state.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/outdoor_route_summary.dart';
-import 'package:wwu_maps_app/features/path-planning/domain/models/graph_node.dart';
-import 'package:wwu_maps_app/features/path-planning/domain/models/node_type.dart';
-import 'package:wwu_maps_app/features/path-planning/domain/path_finder.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_cubit.dart';
 import 'package:wwu_maps_app/features/path-planning/presentation/cubit/path_planning_state.dart';
 import 'package:wwu_maps_app/features/search/domain/models/room_location.dart';
@@ -119,6 +116,8 @@ class _MapPageState extends State<MapPage> {
           location.point,
           buildingOutline: _floorPlan?.outline,
           buildingCode: buildingCode,
+          indoorMeters: (entrance) =>
+              mounted ? _indoorMeters(entrance, room) : null,
         ),
       );
     }
@@ -146,7 +145,7 @@ class _MapPageState extends State<MapPage> {
     if (meters <= threshold) {
       _outdoorNavigationActive = false;
       context.read<OutdoorRouteCubit>().clear();
-      _selectBestIndoorEntrance(outdoor);
+      _showIndoorRouteFrom(outdoor.best.entrance);
     }
   }
 
@@ -279,7 +278,7 @@ class _MapPageState extends State<MapPage> {
 
   /// Requests an outdoor route to the searched building and returns the
   /// entrance it ends at. Null without a location or a route.
-  Future<BuildingEntrance?> _closestOutdoorEntrance() async {
+  Future<BuildingEntrance?> _outdoorRouteEntrance() async {
     final location = context.read<LocationCubit>().state;
     if (location is! LocationTracking) {
       return null;
@@ -393,10 +392,9 @@ class _MapPageState extends State<MapPage> {
     }
 
     if (startsOutside) {
-      // Start indoors where the outdoor route ends: the entrance closest to
-      // the user.
+      // Start indoors where the outdoor route ends.
       _outdoorNavigationActive = true;
-      final entrance = await _closestOutdoorEntrance();
+      final entrance = await _outdoorRouteEntrance();
       // Stop if the search was cleared or replaced during the wait.
       if (!mounted || !identical(_searchedRoom, room)) {
         return;
@@ -407,18 +405,11 @@ class _MapPageState extends State<MapPage> {
         );
         return;
       }
-      startId = pathPlanning.nearestEntranceNodeId(
-        entrance.point,
-        floorLevel: entrance.floor,
-      );
+      startId = _indoorDoorAt(entrance, room);
       pathPlanning.setStartNodeId(startId);
     }
 
-    final endId = pathPlanning.nodeIdForRoom(
-      building: room.building,
-      floorLevel: room.level,
-      roomName: room.name,
-    );
+    final endId = _nodeIdFor(room);
 
     if (_indoorStartChoiceMade) {
       if (startId != null && endId != null) {
@@ -430,15 +421,9 @@ class _MapPageState extends State<MapPage> {
         );
       }
     } else if (endId != null) {
-      // Fall back to the closest entrance if no candidate below works out.
+      // The outdoor route listener keeps this current as the user moves.
       if (startId != null) {
         pathPlanning.showShortestPath(startId, endId);
-      }
-      // Prefer the entrance with the shortest outdoor and indoor total. The
-      // combined route listener keeps this current as the user moves.
-      final outdoor = context.read<OutdoorRouteCubit>().state;
-      if (outdoor is OutdoorRouteFound) {
-        _selectCombinedRoute(outdoor);
       }
     } else {
       pathPlanning.showShortestPath(startId ?? '', '');
@@ -461,90 +446,46 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  void _selectCombinedRoute(OutdoorRouteFound outdoor) {
-    if (!_outdoorNavigationActive ||
-        _indoorStartChoiceMade ||
-        _searchedRoom == null) {
-      return;
-    }
-    _updateIndoorRouteFromOutdoor(outdoor);
+  /// The indoor door at [entrance], where a route to [room] would start.
+  String? _indoorDoorAt(BuildingEntrance entrance, RoomLocation room) =>
+      context.read<PathPlanningCubit>().nearestEntranceNodeId(
+        entrance.point,
+        floorLevel: entrance.floor,
+        building: room.building,
+      );
+
+  String? _nodeIdFor(RoomLocation room) =>
+      context.read<PathPlanningCubit>().nodeIdForRoom(
+        building: room.building,
+        floorLevel: room.level,
+        roomName: room.name,
+      );
+
+  /// The indoor distance from [entrance] to [room], or null if it can't be
+  /// reached from there.
+  double? _indoorMeters(BuildingEntrance entrance, RoomLocation room) {
+    final startId = _indoorDoorAt(entrance, room);
+    final endId = _nodeIdFor(room);
+    return startId == null || endId == null
+        ? null
+        : context.read<PathPlanningCubit>().pathMeters(startId, endId);
   }
 
-  void _selectBestIndoorEntrance(OutdoorRouteFound outdoor) {
-    if (_searchedRoom == null) {
+  /// Draws the indoor path to the searched room from [entrance], so it starts
+  /// where the outdoor route ends.
+  void _showIndoorRouteFrom(BuildingEntrance entrance) {
+    final room = _searchedRoom;
+    if (room == null) {
       return;
     }
-    _updateIndoorRouteFromOutdoor(outdoor);
-  }
-
-  void _updateIndoorRouteFromOutdoor(OutdoorRouteFound outdoor) {
-    if (_searchedRoom == null) {
+    final startId = _indoorDoorAt(entrance, room);
+    final endId = _nodeIdFor(room);
+    if (startId == null || endId == null) {
       return;
     }
-
-    final room = _searchedRoom!;
-    final pathPlanning = context.read<PathPlanningCubit>();
-    final endId = pathPlanning.nodeIdForRoom(
-      building: room.building,
-      floorLevel: room.level,
-      roomName: room.name,
-    );
-    if (endId == null) {
-      return;
-    }
-
-    final pathFinder = PathFinder(pathPlanning.nodes);
-    String? bestStartId;
-    var bestTotal = double.infinity;
-
-    for (final candidate
-        in outdoor.routes.isEmpty ? [outdoor.best] : outdoor.routes) {
-      final entrance = candidate.entrance;
-      GraphNode? indoorEntrance;
-      var nearestMeters = double.infinity;
-      const geodesic = Distance();
-
-      for (final node in pathPlanning.nodes.values) {
-        if (node.type != NodeType.entranceExit ||
-            node.buildingName != room.building ||
-            node.floorLevel != entrance.floor) {
-          continue;
-        }
-        final meters = geodesic.as(
-          LengthUnit.Meter,
-          entrance.point,
-          node.location,
-        );
-        if (meters < nearestMeters) {
-          nearestMeters = meters;
-          indoorEntrance = node;
-        }
-      }
-
-      if (indoorEntrance == null) {
-        continue;
-      }
-
-      final indoor = pathFinder.findShortestPath(indoorEntrance.id, endId);
-      if (!indoor.found) {
-        continue;
-      }
-
-      final total = candidate.route.distanceMeters + indoor.totalDistance;
-      if (total < bestTotal) {
-        bestTotal = total;
-        bestStartId = indoorEntrance.id;
-      }
-    }
-
-    if (bestStartId == null) {
-      return;
-    }
-
-    // A changed outdoor route can select a different entrance, so replace the
-    // indoor start and recompute the path for every new route result.
-    pathPlanning.setStartNodeId(bestStartId);
-    pathPlanning.showShortestPath(bestStartId, endId);
+    context.read<PathPlanningCubit>()
+      ..setStartNodeId(startId)
+      ..showShortestPath(startId, endId);
   }
 
   @override
@@ -565,8 +506,10 @@ class _MapPageState extends State<MapPage> {
       },
       child: BlocListener<OutdoorRouteCubit, OutdoorRouteState>(
         listener: (context, outdoorState) {
-          if (outdoorState is OutdoorRouteFound) {
-            _selectCombinedRoute(outdoorState);
+          if (outdoorState is OutdoorRouteFound &&
+              _outdoorNavigationActive &&
+              !_indoorStartChoiceMade) {
+            _showIndoorRouteFrom(outdoorState.best.entrance);
           }
         },
         child: BlocConsumer<LocationCubit, LocationState>(
@@ -622,6 +565,7 @@ class _MapPageState extends State<MapPage> {
                           if (!_osmOnly)
                             ...outdoorRouteLayers(
                               outdoorRoute,
+                              floorLevel: plan?.level ?? _level,
                               buildingOutline: _floorPlan?.outline,
                             ),
                           if (!_osmOnly && state is LocationTracking)

@@ -55,6 +55,44 @@ void main() {
     expect(find.byKey(const ValueKey('user-location-dot')), findsOneWidget);
   });
 
+  testWidgets('shows entrances only on the floor they are on', (tester) async {
+    await tester.pumpWidget(
+      MainApp(
+        locationRepository: repository,
+        roomRepository: MockRoomRepository({'101'}),
+        floorPlanRepository: floorPlans,
+        pathPlanningRepository: MockPathPlanningRepository(),
+        campusRepository: MockCampusRepository([
+          entrance('KRH-E1', 46.0466, -118.3888),
+          entrance('KRH-E2', 46.0467, -118.3889, floor: 2),
+        ]),
+        walkingRouteRepository: MockWalkingRouteRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = find.byKey(const ValueKey('entrance-KRH-E1'));
+    final second = find.byKey(const ValueKey('entrance-KRH-E2'));
+
+    Future<void> pickFloor(int level) async {
+      await tester.tap(find.byTooltip('Change floor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('floor-option-$level')));
+      await tester.pumpAndSettle();
+    }
+
+    // The map opens on floor 3, which has no entrances.
+    expect(first, findsNothing);
+    expect(second, findsNothing);
+
+    await pickFloor(2);
+    expect(first, findsNothing);
+    expect(second, findsOneWidget);
+
+    await pickFloor(1);
+    expect(first, findsOneWidget);
+    expect(second, findsNothing);
+  });
+
   testWidgets('shows an error when permission is denied', (tester) async {
     await pumpApp(tester);
     repository.fail(LocationFailure.permissionDenied);
