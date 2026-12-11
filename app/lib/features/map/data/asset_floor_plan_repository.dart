@@ -54,6 +54,7 @@ class AssetFloorPlanRepository implements FloorPlanRepository {
     Map<String, dynamic>? level;
     final units = <FloorUnit>[];
     final doors = <FloorSegment>[];
+    final nonRoutableDoors = <FloorSegment>{};
     final hallwayPaths = <List<LatLng>>[];
 
     for (final feature in features) {
@@ -81,7 +82,11 @@ class AssetFloorPlanRepository implements FloorPlanRepository {
             ),
           );
         case 'opening' when category == 'door':
-          doors.add(_segment(geometry));
+          final door = _segment(geometry);
+          doors.add(door);
+          if (!(properties['routable'] as bool? ?? true)) {
+            nonRoutableDoors.add(door);
+          }
         case 'path' when category == 'hallway':
           if (geometry['type'] != 'LineString') {
             throw const FormatException('A hallway path must be a LineString.');
@@ -106,6 +111,7 @@ class AssetFloorPlanRepository implements FloorPlanRepository {
       outline: _ring(level['geometry'] as Map<String, dynamic>),
       units: units,
       doors: doors,
+      nonRoutableDoors: nonRoutableDoors,
       hallwayPaths: hallwayPaths,
     );
   }

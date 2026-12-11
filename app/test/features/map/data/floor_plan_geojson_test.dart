@@ -47,6 +47,27 @@ void main() {
       expect(plan.doors, [(const LatLng(0, 0), const LatLng(0, 0.5))]);
     });
 
+    test(
+      'keeps restricted door geometry and reads its routing restriction',
+      () {
+        final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
+          collection([
+            level,
+            feature(
+              '{"feature_type":"opening","category":"door","routable":false}',
+              '{"type":"LineString","coordinates":[[0,0],[0.5,0]]}',
+            ),
+            feature(
+              '{"feature_type":"opening","category":"door"}',
+              '{"type":"LineString","coordinates":[[0.5,0],[1,0]]}',
+            ),
+          ]),
+        );
+        expect(plan.doors, hasLength(2));
+        expect(plan.nonRoutableDoors, {plan.doors.first});
+      },
+    );
+
     test('reads IMDF subcategories as their parent type', () {
       final plan = AssetFloorPlanRepository.parseFloorPlanGeoJson(
         collection([
@@ -125,7 +146,7 @@ void main() {
     });
 
     // Floor: (units, doors, stairwells, restrooms).
-    const expected = {1: (51, 73, 5, 0), 2: (61, 68, 4, 2), 3: (52, 53, 4, 2)};
+    const expected = {1: (53, 77, 5, 2), 2: (61, 70, 4, 2), 3: (51, 52, 4, 2)};
     for (final level in bundledFloors) {
       test('reads the bundled KRH-CSP floor $level plan', () {
         final plan = bundledFloor(level);
