@@ -49,6 +49,11 @@ class FloorPlanPreparer {
     for (var i = 0; i < plan.doors.length; i++) {
       final id = '${plan.building}:${plan.level}:door:$i';
       final opening = plan.doors[i];
+      // Keep restricted doors in the drawing, but never prepare graph edges or
+      // entrance nodes for them. Source indices still identify the other doors.
+      if (plan.nonRoutableDoors.contains(opening)) {
+        continue;
+      }
 
       // Compare the opening to walls, not room centers. A nearby room could be
       // on the wrong side of a wall and must not become a neighbor by proximity.

@@ -99,7 +99,7 @@ void main() {
       ('KRH-CSP:1:unit:2', 'KRH-CSP:2:unit:1'),
       ('KRH-CSP:2:unit:1', 'KRH-CSP:3:unit:4'),
       ('KRH-CSP:1:unit:37', 'KRH-CSP:2:unit:34'),
-      ('KRH-CSP:2:unit:34', 'KRH-CSP:3:unit:40'),
+      ('KRH-CSP:2:unit:34', 'KRH-CSP:3:unit:39'),
     ]) {
       expect(repository.nodes[pair.$1]!.neighbors, contains(pair.$2));
       expect(repository.nodes[pair.$2]!.neighbors, contains(pair.$1));
