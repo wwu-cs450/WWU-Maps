@@ -3,7 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:wwu_maps_app/features/campus/domain/models/campus_building.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/domain/models/walking_route.dart';
 
-/// The shortest walking route to a building, and which entrance it ends at.
+/// A walking route to a building, and which entrance it ends at.
 class EntranceRoute extends Equatable {
   const EntranceRoute({required this.entrance, required this.route});
 
@@ -39,7 +39,8 @@ final class OutdoorRouteLoading extends OutdoorRouteState {
   List<Object?> get props => [entrances, origin];
 }
 
-/// [best] is the shortest of the routes from [origin] to each entrance.
+/// [best] is the chosen route from [origin]. Its entrance is also where the
+/// indoor route starts.
 final class OutdoorRouteFound extends OutdoorRouteState {
   const OutdoorRouteFound(super.entrances, this.origin, this.best);
 

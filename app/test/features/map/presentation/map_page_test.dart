@@ -55,6 +55,44 @@ void main() {
     expect(find.byKey(const ValueKey('user-location-dot')), findsOneWidget);
   });
 
+  testWidgets('shows entrances only on the floor they are on', (tester) async {
+    await tester.pumpWidget(
+      MainApp(
+        locationRepository: repository,
+        roomRepository: MockRoomRepository({'101'}),
+        floorPlanRepository: floorPlans,
+        pathPlanningRepository: MockPathPlanningRepository(),
+        campusRepository: MockCampusRepository([
+          entrance('KRH-E1', 46.0466, -118.3888),
+          entrance('KRH-E2', 46.0467, -118.3889, floor: 2),
+        ]),
+        walkingRouteRepository: MockWalkingRouteRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = find.byKey(const ValueKey('entrance-KRH-E1'));
+    final second = find.byKey(const ValueKey('entrance-KRH-E2'));
+
+    Future<void> pickFloor(int level) async {
+      await tester.tap(find.byTooltip('Change floor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('floor-option-$level')));
+      await tester.pumpAndSettle();
+    }
+
+    // The map opens on floor 3, which has no entrances.
+    expect(first, findsNothing);
+    expect(second, findsNothing);
+
+    await pickFloor(2);
+    expect(first, findsNothing);
+    expect(second, findsOneWidget);
+
+    await pickFloor(1);
+    expect(first, findsOneWidget);
+    expect(second, findsNothing);
+  });
+
   testWidgets('shows an error when permission is denied', (tester) async {
     await pumpApp(tester);
     repository.fail(LocationFailure.permissionDenied);
@@ -182,20 +220,49 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
 
-      expect(floorPlans.requests.last, ('KRH-CSP', 1));
+      expect(floorPlans.requests.last, ('KRH-CSP', 3));
       expect(
-        find.byKey(const ValueKey('floor-plan-KRH-CSP-1')),
+        find.byKey(const ValueKey('floor-plan-KRH-CSP-3')),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel(RegExp('^Floor 1')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Floor 3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('floor-plan-KRH-CSP-1')), findsNothing);
     });
 
-    testWidgets('highlights the searched room on its floor', (tester) async {
+    testWidgets('does not change the floor of the searched room', (
+      tester,
+    ) async {
       await pumpApp(tester);
       await tester.pump();
 
       await tester.enterText(find.byType(SearchBar), '101');
       await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(floorPlans.requests.last, ('KRH-CSP', 3));
+      expect(
+        find.byKey(const ValueKey('floor-plan-KRH-CSP-3')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('^Floor 3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('floor-plan-KRH-CSP-1')), findsNothing);
+    });
+
+    testWidgets('keeps the searched room highlight for its floor', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.pump();
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(highlightedRoom(tester), isNull);
+
+      await tester.tap(find.byTooltip('Change floor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('floor-option-1')));
       await tester.pumpAndSettle();
 
       expect(highlightedRoom(tester), '101');
@@ -287,6 +354,39 @@ void main() {
 
       expect(find.text('Where are you starting from?'), findsNothing);
     });
+
+    testWidgets('asks for starting location within GPS error of building', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      repository.emitLocation(
+        userLocation(46.0459, -118.3902, accuracyMeters: 30),
+      );
+      await pumpLocationUpdate(tester);
+
+      await tester.enterText(find.byType(SearchBar), '101');
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pump();
+
+      expect(find.text('Where are you starting from?'), findsOneWidget);
+    });
+
+    testWidgets(
+      'does not ask for starting location beyond GPS error of building',
+      (tester) async {
+        await pumpApp(tester);
+        repository.emitLocation(
+          userLocation(46.0458, -118.3902, accuracyMeters: 8),
+        );
+        await pumpLocationUpdate(tester);
+
+        await tester.enterText(find.byType(SearchBar), '101');
+        await tester.tap(find.byTooltip('Search'));
+        await tester.pump();
+
+        expect(find.text('Where are you starting from?'), findsNothing);
+      },
+    );
   });
 
   testWidgets('draws the KRH-CSP floor 3 plan', (tester) async {

@@ -66,6 +66,43 @@ void main() {
   );
 
   blocTest<OutdoorRouteCubit, OutdoorRouteState>(
+    'counts the indoor distance when choosing an entrance',
+    build: build,
+    // e2 is the shortest walk outside, but e3 is shorter overall.
+    act: (cubit) => cubit.routeFrom(
+      outOfState,
+      indoorMeters: (entrance) => entrance == e2 ? 200 : 10,
+    ),
+    expect: () => [
+      OutdoorRouteLoading(entrances, outOfState),
+      isA<OutdoorRouteFound>().having((s) => s.best.entrance, 'entrance', e3),
+    ],
+  );
+
+  blocTest<OutdoorRouteCubit, OutdoorRouteState>(
+    'skips entrances that cannot reach the destination indoors',
+    build: build,
+    act: (cubit) => cubit.routeFrom(
+      outOfState,
+      indoorMeters: (entrance) => entrance == e1 ? 900 : null,
+    ),
+    expect: () => [
+      OutdoorRouteLoading(entrances, outOfState),
+      isA<OutdoorRouteFound>().having((s) => s.best.entrance, 'entrance', e1),
+    ],
+  );
+
+  blocTest<OutdoorRouteCubit, OutdoorRouteState>(
+    'uses the shortest walk when no entrance reaches the destination indoors',
+    build: build,
+    act: (cubit) => cubit.routeFrom(outOfState, indoorMeters: (_) => null),
+    expect: () => [
+      OutdoorRouteLoading(entrances, outOfState),
+      isA<OutdoorRouteFound>().having((s) => s.best.entrance, 'entrance', e2),
+    ],
+  );
+
+  blocTest<OutdoorRouteCubit, OutdoorRouteState>(
     'ignores entrances OSRM cannot reach',
     build: () {
       routes.distances

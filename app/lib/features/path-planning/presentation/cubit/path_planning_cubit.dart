@@ -10,8 +10,11 @@ class PathPlanningCubit extends Cubit<PathPlanningState> {
   PathPlanningCubit(this._repository) : super(const PathPlanningIdle());
 
   final PathPlanningRepository _repository;
+  String? startNodeId;
 
   Map<String, GraphNode> get nodes => _repository.nodes;
+
+  GraphNode? get startNode => nodes[startNodeId];
 
   String? nodeIdForRoom({
     required String building,
@@ -27,11 +30,18 @@ class PathPlanningCubit extends Cubit<PathPlanningState> {
   /// entrance an outdoor route ends at.
   ///
   /// Doors on [floorLevel] are preferred; other floors are only considered
-  /// when that floor has none. Null when the graph has no exterior doors.
-  String? nearestEntranceNodeId(LatLng point, {required int floorLevel}) {
+  /// when that floor has none. Supplying [building] limits candidates to that
+  /// building's doors. Null when there are no exterior doors.
+  String? nearestEntranceNodeId(
+    LatLng point, {
+    required int floorLevel,
+    String? building,
+  }) {
     final entrances = [
       for (final node in nodes.values)
-        if (node.type == NodeType.entranceExit && node.neighbors.isNotEmpty)
+        if (node.type == NodeType.entranceExit &&
+            node.neighbors.isNotEmpty &&
+            (building == null || node.buildingName == building))
           node,
     ];
     final onFloor = [
@@ -51,6 +61,13 @@ class PathPlanningCubit extends Cubit<PathPlanningState> {
     return nearest;
   }
 
+  /// The length in metres of the shortest path between two nodes, or null if
+  /// they aren't connected.
+  double? pathMeters(String startId, String endId) {
+    final result = PathFinder(nodes).findShortestPath(startId, endId);
+    return result.found ? result.totalDistance : null;
+  }
+
   void showShortestPath(String startId, String endId) {
     final pathFinder = PathFinder(_repository.nodes);
     final result = pathFinder.findShortestPath(startId, endId);
@@ -62,4 +79,35 @@ class PathPlanningCubit extends Cubit<PathPlanningState> {
   }
 
   void clear() => emit(const PathPlanningIdle());
+
+  String? hallwayNodeIdForRoom(String roomNodeId) {
+    final room = nodes[roomNodeId];
+    if (room == null) {
+      return null;
+    }
+
+    final candidates = nodes.values
+        .where(
+          (node) =>
+              node.type == NodeType.hallway &&
+              node.buildingName == room.buildingName &&
+              node.floorLevel == room.floorLevel,
+        )
+        .toList(growable: false);
+    final pathFinder = PathFinder(nodes);
+    String? nearest;
+    var nearestDistance = double.infinity;
+    for (final hallway in candidates) {
+      final result = pathFinder.findShortestPath(roomNodeId, hallway.id);
+      if (result.found && result.totalDistance < nearestDistance) {
+        nearestDistance = result.totalDistance;
+        nearest = hallway.id;
+      }
+    }
+    return nearest;
+  }
+
+  void setStartNodeId(String? nodeId) {
+    startNodeId = nodeId;
+  }
 }

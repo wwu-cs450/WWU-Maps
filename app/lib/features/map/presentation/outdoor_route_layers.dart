@@ -5,10 +5,11 @@ import 'package:wwu_maps_app/features/campus/domain/models/campus_building.dart'
 import 'package:wwu_maps_app/features/outdoor-routing/domain/building_polygon_geometry.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_state.dart';
 
-/// The OSRM walking route to the nearest entrance, and a marker on every
-/// building entrance (the chosen one highlighted).
+/// The OSRM walking route to the chosen entrance, and a marker on every
+/// building entrance on [floorLevel] (the chosen one highlighted).
 List<Widget> outdoorRouteLayers(
   OutdoorRouteState state, {
+  required int floorLevel,
   List<LatLng>? buildingOutline,
 }) {
   const routeColor = Color(0xFF00A86B);
@@ -54,6 +55,11 @@ List<Widget> outdoorRouteLayers(
     );
   }
 
+  final entrances = [
+    for (final entrance in state.entrances)
+      if (entrance.floor == floorLevel) entrance,
+  ];
+
   return [
     if (best != null && best.route.points.length > 1)
       PolylineLayer(
@@ -98,10 +104,10 @@ List<Widget> outdoorRouteLayers(
             ),
         ],
       ),
-    if (state.entrances.isNotEmpty)
+    if (entrances.isNotEmpty)
       MarkerLayer(
         markers: [
-          for (final entrance in state.entrances)
+          for (final entrance in entrances)
             _entranceMarker(
               entrance,
               selected: entrance.id == best?.entrance.id,

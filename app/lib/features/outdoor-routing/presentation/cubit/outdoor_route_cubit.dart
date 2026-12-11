@@ -9,8 +9,7 @@ import 'package:wwu_maps_app/features/outdoor-routing/domain/models/walking_rout
 import 'package:wwu_maps_app/features/outdoor-routing/domain/walking_route_repository.dart';
 import 'package:wwu_maps_app/features/outdoor-routing/presentation/cubit/outdoor_route_state.dart';
 
-/// Finds the shortest outdoor walking route from the user to any campus
-/// building entrance.
+/// Chooses the building entrance to walk to, and finds the route to it.
 class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
   OutdoorRouteCubit(this._campus, this._routes)
     : super(const OutdoorRouteIdle());
@@ -35,22 +34,58 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
     }
   }
 
-  /// Routes from [origin] to every entrance and keeps the shortest route.
+  /// Stops active outdoor navigation and invalidates pending routing results.
+  void clear() {
+    ++_generation;
+    if (!isClosed) {
+      emit(OutdoorRouteIdle(state.entrances));
+    }
+  }
+
+  /// Routes from [origin] to every entrance and keeps the best route.
   ///
   /// If [buildingOutline] is supplied and [origin] is inside or on it, the
   /// effective origin is moved to the nearest position outside the building.
-  Future<void> routeFrom(LatLng origin, {List<LatLng>? buildingOutline}) async {
+  /// Supplying [buildingCode] limits candidates to entrances of that building.
+  ///
+  /// The best route has the shortest outdoor walk plus [indoorMeters], the
+  /// distance from an entrance to the destination, or null if it can't be
+  /// reached from there. Without any indoor distance, only the outdoor walk
+  /// counts.
+  Future<void> routeFrom(
+    LatLng origin, {
+    List<LatLng>? buildingOutline,
+    String? buildingCode,
+    double? Function(BuildingEntrance entrance)? indoorMeters,
+  }) async {
     final generation = ++_generation;
-    final entrances = await _loadEntrances();
+    final loadedEntrances = await _loadEntrances();
     if (_isStale(generation)) {
       return;
     }
+
+    final entrances = buildingCode == null
+        ? loadedEntrances
+        : loadedEntrances
+              .where((entrance) => entrance.buildingCode == buildingCode)
+              .toList(growable: false);
 
     final effectiveOrigin = buildingOutline == null
         ? origin
         : BuildingPolygonGeometry.nearestOutsidePoint(origin, buildingOutline);
 
     emit(OutdoorRouteLoading(entrances, effectiveOrigin));
+
+    if (entrances.isEmpty) {
+      emit(
+        OutdoorRouteFailure(
+          entrances,
+          effectiveOrigin,
+          'No entrances are available for this building.',
+        ),
+      );
+      return;
+    }
 
     final results = await Future.wait([
       for (final entrance in entrances) _tryRoute(effectiveOrigin, entrance),
@@ -59,14 +94,15 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
       return;
     }
 
-    EntranceRoute? best;
-    for (final result in results) {
-      if (result != null &&
-          (best == null ||
-              result.route.distanceMeters < best.route.distanceMeters)) {
-        best = result;
-      }
-    }
+    final routes = results.whereType<EntranceRoute>();
+    final best =
+        _shortest(routes, (candidate) {
+          final indoor = indoorMeters?.call(candidate.entrance);
+          return indoor == null
+              ? null
+              : candidate.route.distanceMeters + indoor;
+        }) ??
+        _shortest(routes, (candidate) => candidate.route.distanceMeters);
 
     if (best == null) {
       emit(
@@ -79,6 +115,23 @@ class OutdoorRouteCubit extends Cubit<OutdoorRouteState> {
     } else {
       emit(OutdoorRouteFound(entrances, effectiveOrigin, best));
     }
+  }
+
+  /// The route with the lowest [meters], ignoring routes where it is null.
+  static EntranceRoute? _shortest(
+    Iterable<EntranceRoute> routes,
+    double? Function(EntranceRoute route) meters,
+  ) {
+    EntranceRoute? shortest;
+    var shortestMeters = double.infinity;
+    for (final route in routes) {
+      final total = meters(route);
+      if (total != null && total < shortestMeters) {
+        shortestMeters = total;
+        shortest = route;
+      }
+    }
+    return shortest;
   }
 
   bool _isStale(int generation) => isClosed || generation != _generation;

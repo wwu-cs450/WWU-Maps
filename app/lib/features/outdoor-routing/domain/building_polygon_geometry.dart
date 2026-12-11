@@ -167,6 +167,42 @@ final class BuildingPolygonGeometry {
     return result;
   }
 
+  /// Whether [point] is inside [polygon], on its boundary, or within
+  /// [accuracyMeters] of the polygon boundary.
+  static bool withinDistance(
+    LatLng point,
+    List<LatLng> polygon,
+    double accuracyMeters,
+  ) {
+    if (accuracyMeters < 0) {
+      return false;
+    }
+    if (polygon.length < 3) {
+      return false;
+    }
+    if (containsPoint(point, polygon)) {
+      return true;
+    }
+
+    final frame = _LocalFrame(point);
+    final projectedPoint = frame.project(point);
+    final projectedPolygon = [
+      for (final vertex in polygon) frame.project(vertex),
+    ];
+
+    var nearestSquared = double.infinity;
+    for (var i = 0; i < projectedPolygon.length; i++) {
+      final a = projectedPolygon[i];
+      final b = projectedPolygon[(i + 1) % projectedPolygon.length];
+      final closest = _closestPointOnSegment(projectedPoint, a, b);
+      final dx = closest.x - projectedPoint.x;
+      final dy = closest.y - projectedPoint.y;
+      nearestSquared = math.min(nearestSquared, dx * dx + dy * dy);
+    }
+
+    return math.sqrt(nearestSquared) <= accuracyMeters;
+  }
+
   static math.Point<double> _lerp(
     math.Point<double> a,
     math.Point<double> b,
