@@ -397,6 +397,30 @@ void main() {
     });
   }
 
+  test('the new 251 opening connects its room to the hallway', () async {
+    final repository = await PredefinedPathPlanningRepository.load(level: 2);
+    final plan = repository.preparedFloorPlan!.floorPlan;
+    const opening = (
+      LatLng(46.0461279, -118.38999298),
+      LatLng(46.0461183, -118.38999278),
+    );
+    final index = plan.doors.indexOf(opening);
+    expect(index, greaterThanOrEqualTo(0));
+    final door = repository.nodes['KRH-CSP:2:door:$index']!;
+    final roomId = repository.nodeIdForRoom(
+      building: 'KRH-CSP',
+      floorLevel: 2,
+      roomName: '251',
+    );
+    expect(door.neighbors, contains(roomId));
+    expect(
+      door.neighbors.keys.any(
+        (id) => repository.nodes[id]!.type == NodeType.hallway,
+      ),
+      isTrue,
+    );
+  });
+
   test('loads a real graph from bundled assets', () async {
     final repository = await PredefinedPathPlanningRepository.load(level: 2);
     expect(repository.preparedFloorPlan!.floorPlan.level, 2);

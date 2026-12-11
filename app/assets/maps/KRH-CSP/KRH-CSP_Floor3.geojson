@@ -34,8 +34,7 @@
 {"type":"Feature","properties":{"feature_type":"unit","category":"stairs","name":null},"geometry":{"type":"Polygon","coordinates":[[[-118.39033496,46.04599896],[-118.39028598,46.0459994],[-118.39028714,46.04606256],[-118.39033612,46.04606212],[-118.39033496,46.04599896]]]}},
 {"type":"Feature","properties":{"feature_type":"unit","category":"room","name":"322"},"geometry":{"type":"Polygon","coordinates":[[[-118.39028598,46.0459994],[-118.39020443,46.04600012],[-118.3902056,46.04606328],[-118.39028714,46.04606256],[-118.39028598,46.0459994]]]}},
 {"type":"Feature","properties":{"feature_type":"unit","category":"room","name":"320"},"geometry":{"type":"Polygon","coordinates":[[[-118.39020443,46.04600012],[-118.39004283,46.04600156],[-118.39004399,46.04606471],[-118.3902056,46.04606328],[-118.39020443,46.04600012]]]}},
-{"type":"Feature","properties":{"feature_type":"unit","category":"room","name":"303"},"geometry":{"type":"Polygon","coordinates":[[[-118.39007763,46.0461495],[-118.39003686,46.04614986],[-118.39003729,46.04617299],[-118.39007806,46.04617262],[-118.39007763,46.0461495]]]}},
-{"type":"Feature","properties":{"feature_type":"unit","category":"room","name":"304"},"geometry":{"type":"Polygon","coordinates":[[[-118.3901281,46.04614905],[-118.39007763,46.0461495],[-118.39007831,46.04618608],[-118.3901036,46.04618586],[-118.3901281,46.04614905]]]}},
+{"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[-118.3901281,46.04614905],[-118.3900376,46.04615],[-118.3900377,46.0461865],[-118.3901036,46.04618586],[-118.3901281,46.04614905]]]},"properties":{"feature_type":"unit","category":"room","name":"304"}},
 {"type":"Feature","properties":{"feature_type":"unit","category":"room","name":"306"},"geometry":{"type":"Polygon","coordinates":[[[-118.3901036,46.04618586],[-118.39003754,46.04618645],[-118.39003797,46.04621017],[-118.3900877,46.04620973],[-118.3901036,46.04618586]]]}},
 {"type":"Feature","properties":{"feature_type":"unit","category":"room","name":"312"},"geometry":{"type":"Polygon","coordinates":[[[-118.39011227,46.04622635],[-118.3900877,46.04620973],[-118.39003797,46.04621017],[-118.39003865,46.04624684],[-118.39008406,46.04624644],[-118.39011227,46.04622635]]]}},
 {"type":"Feature","properties":{"feature_type":"unit","category":"room","name":null},"geometry":{"type":"Polygon","coordinates":[[[-118.39003865,46.04624684],[-118.39003923,46.04627836],[-118.39008406,46.04624644],[-118.39003865,46.04624684]]]}},
@@ -87,8 +86,7 @@
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39020857,46.04606325],[-118.39022152,46.04606314]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.3901903,46.04606342],[-118.39020324,46.0460633]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39004684,46.04606468],[-118.39005979,46.04606457]]}},
-{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39006318,46.04617276],[-118.39007612,46.04617264]]}},
-{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39007811,46.04617529],[-118.39007828,46.04618428]]}},
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[-118.3900376,46.0461758],[-118.3900376,46.0461849]]},"properties":{"feature_type":"opening","category":"door","name":null}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39003756,46.0461878],[-118.39003773,46.04619678]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39003802,46.04621267],[-118.39003818,46.04622166]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39003889,46.04625995],[-118.39003906,46.04626894]]}},
@@ -107,7 +105,6 @@
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38988308,46.04635543],[-118.38989212,46.046349]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3909807,46.0460947],[-118.3908927,46.0460947],[-118.3908295,46.0460799],[-118.390828,46.046039],[-118.3909601,46.0460374]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway","name":""},"geometry":{"type":"LineString","coordinates":[[-118.3908296,46.0460799],[-118.3907904,46.0460678],[-118.390019,46.0460757],[-118.3900202,46.0462749],[-118.3898842,46.0463707]]}},
-{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3900197,46.0461802],[-118.3900696,46.0461798]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.390019,46.0460757],[-118.3900187,46.0460414]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3907717,46.0460679],[-118.3907731,46.0461266]]}}
 ]}

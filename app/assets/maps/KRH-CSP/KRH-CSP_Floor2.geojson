@@ -127,10 +127,12 @@
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38993984,46.04629765],[-118.38994886,46.04629121]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.3898936,46.04633067],[-118.38990262,46.04632423]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38998328,46.04633683],[-118.38997425,46.04634327]]}},
-{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39011517,46.04623044],[-118.39013187,46.04624171]]}},
 {"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.39010419,46.04619095],[-118.39010452,46.04620711]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3901223,46.0462481],[-118.3899201,46.0463951],[-118.389848,46.0463476],[-118.3900203,46.0462243],[-118.390019,46.0460778],[-118.3910099,46.0460662]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3902675,46.0460751],[-118.390268,46.0461286]]}},
 {"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.390019,46.0460778],[-118.3900172,46.0460318]]}},
-{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3900202,46.0461991],[-118.3900938,46.0461992]]}}
+{"type":"Feature","properties":{"feature_type":"path","category":"hallway"},"geometry":{"type":"LineString","coordinates":[[-118.3900202,46.0461991],[-118.3900938,46.0461992]]}},
+{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.3902784,46.0461484],[-118.3902593,46.0461486]]}},
+{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.3910247,46.0460728],[-118.3910245,46.04606]]}},
+{"type":"Feature","properties":{"feature_type":"opening","category":"door","name":null},"geometry":{"type":"LineString","coordinates":[[-118.38999298,46.0461279],[-118.38999278,46.0461183]]}}
 ]}
